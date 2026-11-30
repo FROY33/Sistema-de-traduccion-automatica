@@ -16,11 +16,11 @@ Ver PRD: sección *Ejecución* y *Plan de trabajo*.
 
 ## Criterios de aceptación
 
-- [ ] MMAS completa 2 iteraciones con la aptitud real sin errores y escribe caché y registro de feromona.
-- [ ] Ningún candidato del piloto se queda sin memoria, o los que lo hacen quedan registrados correctamente con aptitud 0.
-- [ ] Se mide el tiempo por evaluación y se confirma que 40 evaluaciones con el presupuesto real caben en ≈2 horas; si no, se ajusta el presupuesto de tokens y se anota el cambio.
-- [ ] La fusión de los JSON del piloto funciona y las huellas son coherentes.
-- [ ] Se decide formalmente si la noche 1 sigue el plan completo o el de contingencia.
+- [x] MMAS completa 2 iteraciones con la aptitud real sin errores y escribe caché y registro de feromona.
+- [x] Ningún candidato del piloto se queda sin memoria, o los que lo hacen quedan registrados correctamente con aptitud 0.
+- [x] Se mide el tiempo por evaluación y se confirma que 40 evaluaciones con el presupuesto real caben en ≈2 horas; si no, se ajusta el presupuesto de tokens y se anota el cambio.
+- [x] La fusión de los JSON del piloto funciona y las huellas son coherentes.
+- [x] Se decide formalmente si la noche 1 sigue el plan completo o el de contingencia.
 
 ## Verificación en Colab (P3, 2026-11-25)
 
@@ -45,3 +45,21 @@ Esto respalda, para el lado de Colab, los criterios 2 (sin faltas de memoria) y 
 Por número, del PRD de origen:
 
 - Historia de usuario 49
+
+
+
+## Piloto en la RTX 4060
+
+| Dato | Valor |
+|---|---|
+| Commit |3d189afa298b20062a8ead9003fe2121dd8154b9|
+| P1-3: MMAS 2×2 terminó / evaluaciones nuevas |si / 4|
+| P1-3: reanudación con 0 nuevas (sí/no) |si|
+| P1-3: defecto y aleatoria (3) terminaron (sí/no) |si|
+| P1-3: estados distintos de `ok` |0|
+| P1-4: capas / estado / parámetros / memoria pico |Capas: 4, Estado: ok, Parámetros: 33,521,664, Memoria Pico: 3,079 MiB asignados / 3,520 MiB reservados |
+| P1-5: T_grande / memoria pico |183/3079=0.05943488|
+| P1-5: 40 × T_medio (s) |1hora y 44min (T_medio=156s)|
+
+
+Decisión de P2: "Vamos a darle"

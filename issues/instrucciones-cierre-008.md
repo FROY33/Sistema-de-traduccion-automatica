@@ -119,7 +119,7 @@ Pega esta tabla rellena en el grupo y avisa a P2:
 | Dato | Valor |
 |---|---|
 | Commit |3d189afa298b20062a8ead9003fe2121dd8154b9|
-| P1-3: MMAS 2×2 terminó / evaluaciones nuevas |si / 3|
+| P1-3: MMAS 2×2 terminó / evaluaciones nuevas |si / 4|
 | P1-3: reanudación con 0 nuevas (sí/no) |si|
 | P1-3: defecto y aleatoria (3) terminaron (sí/no) |si|
 | P1-3: estados distintos de `ok` |0|
