@@ -16,7 +16,7 @@ Ver PRD: sección *Ejecución* y *Reproducibilidad*.
 
 ## Criterios de aceptación
 
-- [ ] El ejecutor pide solo: commit, método, fragmento (o modelo a entrenar) y carpeta de Drive.
+- [x] El ejecutor pide solo: commit, método, fragmento (o modelo a entrenar) y carpeta de Drive.
 - [x] Antes de entrenar, comprueba que el MD5 de los tokenizadores y el tamaño de los datos coinciden con los anotados en `issues/001-regenerar-artefactos-y-entorno.md`, y se detiene si no.
 - [ ] Cada uno de los 3 integrantes sin GPU ejecuta un fragmento mínimo con éxito y sus resultados aparecen en Drive.
 - [x] La huella de esos resultados indica GPU T4 (o la de Azure) y el commit fijado.
@@ -51,5 +51,19 @@ Falta:
 - Fijar `COMMIT` en el commit que se use para la noche 1 (hoy apunta al commit del módulo del ejecutor) y subirlo a GitHub; si el repositorio es privado, la clonación en Colab necesita un token.
 - ~~Comprobar en Colab que las versiones fijadas (probadas con Python 3.14) se instalan en su versión de Python.~~ Hecho: en Colab (Python 3.13.16) se instalan todas; PyTorch queda en el de Colab (2.14.1+cu130 frente al 2.15.0 fijado), con aviso y registrado en la huella.
 - ~~Aptitud real (issue 003) desde Colab, con la GPU en la huella.~~ Hecho: con `PRESUPUESTO_TOKENS` y `PRESUPUESTO_EVALUACIONES` el notebook corre el piloto (resultados en `resultados_piloto/`, nunca en `resultados/`); la huella indica `Tesla T4` y el commit fijado. Detalle en `issues/008-corrida-piloto.md`, sección *Verificación en Colab*.
-- Entrenamiento completo (issue 009): marcador `TODO issue 009` en la celda de lanzamiento.
-- P3 ejecutó los 3 fragmentos mínimos en su cuenta (9 evaluaciones `ok`, fusión coherente). Falta que P2 y P4 ejecuten al menos un fragmento mínimo en sus cuentas (`APTITUD = "real"`, `PRESUPUESTO_TOKENS = "minimo"`, `PRESUPUESTO_EVALUACIONES = 9`, su `FRAGMENTO`) y comprobar la reanudación cortando una sesión real (*Desconectar y borrar entorno* a mitad de la celda 6).
+- ~~Entrenamiento completo (issue 009): marcador `TODO issue 009` en la celda de lanzamiento.~~ Hecho por P2 (2026-11-30), ver abajo.
+- P3 ejecutó los 3 fragmentos mínimos en su cuenta (9 evaluaciones `ok`, fusión coherente). **P2 hecho (2026-11-26):** fragmento 2 de 3 de la semilla 1 en su cuenta (Tesla T4, commit `3d189afa298b20062a8ead9003fe2121dd8154b9`, árbol limpio, `md5_tokenizador` `e5bc5e38…`, 78 463 pares, presupuesto 20 000 tokens), 3 evaluaciones guardadas en `resultados_piloto/` de Drive. Falta que **P4** ejecute al menos un fragmento mínimo en su cuenta (`APTITUD = "real"`, `PRESUPUESTO_TOKENS = "minimo"`, `PRESUPUESTO_EVALUACIONES = 9`, su `FRAGMENTO`) y comprobar la reanudación cortando una sesión real (*Desconectar y borrar entorno* a mitad de la celda 6).
+
+## Entrenamiento y evaluación desde Colab (P2, 2026-11-30)
+
+`TAREA` admite ahora `"entrenamiento"` y `"evaluacion"`, que lanzan `entrenar_final.py` (issue 009) para los issues 011 y 012:
+
+- `TAREA = "entrenamiento"` entrena a convergencia `MODELO_A_ENTRENAR` (`"defecto"`, `"aleatoria"` o `"mmas"`). `"mmas"` y `"aleatoria"` toman su mejor configuración de la búsqueda de **latín** de la noche 1 en Drive (`resultados/en-la/real/cache_aptitud.json` y la aleatoria ya fusionada `aleatoria_semilla0.json`); en griego eso es la transferencia del issue 012. El modelo queda en `resultados/modelos/<par>/<modelo>/` de Drive. Si ya terminó, no se repite.
+- `TAREA = "evaluacion"` evalúa en prueba todos los finalistas entrenados del par y escribe `resultados/prueba/` en Drive.
+- En griego se entrena con la submuestra `artefactos/datos/en_el_300k/` y se verifica su huella con la clave `en-el-300k` de `HUELLA_ESPERADA` (valores del issue 007).
+- Prueba de humo: `MAX_EPOCAS = 1` y `N_VALIDACION = 200`; con cualquiera de los dos fijado, todo va a `resultados_piloto/`.
+- Limitación: un entrenamiento cortado por Colab **no se reanuda**; al volver a ejecutar todo empieza desde el principio (un modelo griego de 6 épocas debería caber en una sesión).
+
+Lógica en `traduccion/ejecutor.py` (`comando_entrenamiento`, `comando_evaluacion`, `entrenamiento_terminado`, `clave_huella`, `RutasEjecutor.datos_entrenamiento`), probada en `tests/test_ejecutor_entrenamiento.py`, incluida una prueba de extremo a extremo que entrena y evalúa con los mismos comandos sobre una carpeta de Drive simulada. Falta una prueba de humo en Colab con la T4 (`TAREA = "entrenamiento"`, `MODELO_A_ENTRENAR = "defecto"`, `MAX_EPOCAS = 1`, `N_VALIDACION = 200`, y después `TAREA = "evaluacion"` requiere un `mmas`, que existirá tras la noche 1).
+
+**Importante:** el `COMMIT` de la noche 1 (`3d189af…`) no tiene este cambio. Para entrenar desde Colab (issues 011 en Colab y 012) hay que usar un commit posterior a este.

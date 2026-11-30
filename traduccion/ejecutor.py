@@ -7,7 +7,9 @@ El notebook solo orquesta; lo no trivial vive aquí para poder probarlo:
 - huella de los artefactos (MD5 del tokenizador, MD5 y tamaño de la carpeta de
   datos tokenizados) y verificación contra los valores esperados;
 - dependencias a instalar en Colab sin reinstalar PyTorch ni el kernel;
-- nombre de la GPU y registro de cada ejecución en Drive.
+- nombre de la GPU y registro de cada ejecución en Drive;
+- comandos de búsqueda (``buscar.py``) y de entrenamiento completo y evaluación
+  final de los finalistas (``entrenar_final.py``, issues 009, 011 y 012).
 
 No importa PyTorch al cargarse: funciona en una máquina sin GPU.
 """
@@ -33,6 +35,17 @@ ARTEFACTOS_POR_PAR: dict[str, dict[str, str]] = {
     "en-la": {"tokenizador": "tok_la_8000.model", "datos": "datos/en_la"},
     "en-el": {"tokenizador": "tok_el_16000.model", "datos": "datos/en_el"},
 }
+
+#: Submuestra fija de 300 000 pares de griego (issue 007). Igual que
+#: ``datos.CARPETA_SUBMUESTRA_GRIEGO``; se repite aquí para no importar ``datos``
+#: (y con él ``datasets``) antes de instalar las dependencias en Colab.
+CARPETA_SUBMUESTRA_GRIEGO = "datos/en_el_300k"
+
+#: Tareas que lanza el notebook.
+TAREAS = ("busqueda", "entrenamiento", "evaluacion")
+
+#: Finalistas que se entrenan a convergencia (igual que ``evaluacion.CONFIGURACIONES_PRUEBA``).
+MODELOS_FINALISTAS = ("defecto", "aleatoria", "mmas")
 
 #: Campos de la huella de artefactos que se comparan con los esperados.
 CAMPOS_ARTEFACTOS = ("md5_tokenizador", "md5_datos", "bytes_datos")
@@ -94,6 +107,16 @@ class RutasEjecutor:
 
     def datos(self, par: str) -> Path:
         return self.artefactos / _artefactos_de(par)["datos"]
+
+    def datos_entrenamiento(self, par: str) -> Path:
+        """Datos con los que se entrenan los finalistas (issues 011 y 012).
+
+        En latín, los mismos de la búsqueda. En griego, la submuestra fija de 300 000
+        pares del issue 007 (``validation`` y ``test`` son las completas).
+        """
+        if par == "en-el":
+            return self.artefactos / CARPETA_SUBMUESTRA_GRIEGO
+        return self.datos(par)
 
     def crear(self) -> None:
         """Crea las carpetas de resultados (reales y piloto) y registros (no las de artefactos)."""
@@ -172,12 +195,15 @@ def bytes_carpeta(carpeta: str | Path) -> int:
     return sum(p.stat().st_size for p in _archivos_de(Path(carpeta)))
 
 
-def huella_artefactos(rutas: RutasEjecutor, par: str) -> dict[str, Any]:
+def huella_artefactos(rutas: RutasEjecutor, par: str, datos: str | Path | None = None) -> dict[str, Any]:
     """MD5 del tokenizador, MD5 y bytes de la carpeta de datos de un par.
 
-    Lanza ``ArtefactosNoCoinciden`` si falta alguno de los dos artefactos.
+    ``datos`` sustituye a la carpeta de datos de la búsqueda (p. ej., la submuestra
+    griega de ``RutasEjecutor.datos_entrenamiento``). Lanza ``ArtefactosNoCoinciden``
+    si falta alguno de los dos artefactos.
     """
-    tokenizador, datos = rutas.tokenizador(par), rutas.datos(par)
+    tokenizador = rutas.tokenizador(par)
+    datos = Path(datos) if datos is not None else rutas.datos(par)
     faltan = [str(r) for r, existe in ((tokenizador, tokenizador.is_file()), (datos, datos.is_dir())) if not existe]
     if faltan:
         raise ArtefactosNoCoinciden("Faltan artefactos en Drive:\n  " + "\n  ".join(faltan))
@@ -201,18 +227,20 @@ def diferencias_artefactos(obtenida: dict[str, Any], esperada: dict[str, Any]) -
     return diferencias
 
 
-def verificar_artefactos(rutas: RutasEjecutor, par: str, esperada: dict[str, Any]) -> dict[str, Any]:
+def verificar_artefactos(
+    rutas: RutasEjecutor, par: str, esperada: dict[str, Any], datos: str | Path | None = None
+) -> dict[str, Any]:
     """Calcula la huella de los artefactos y se detiene si no es la esperada.
 
     ``esperada`` son los valores anotados en ``issues/001-regenerar-artefactos-y-entorno.md``.
     Un valor sin anotar (``None``) también detiene la ejecución: nunca se entrena
     con artefactos que nadie ha validado.
     """
-    obtenida = huella_artefactos(rutas, par)
+    obtenida = huella_artefactos(rutas, par, datos)
     diferencias = diferencias_artefactos(obtenida, esperada)
     if diferencias:
         raise ArtefactosNoCoinciden(
-            f"La huella de los artefactos de {par} no coincide con la anotada en el issue 001:\n  "
+            f"La huella de los artefactos de {par} no coincide con la anotada (issues 001 y 007):\n  "
             + "\n  ".join(diferencias)
         )
     return obtenida
@@ -348,6 +376,136 @@ def comando_busqueda(
     if metodo == "aleatoria":
         comando += ["--fragmento", str(fragmento), "--fragmentos", str(fragmentos)]
     return comando
+
+
+def clave_huella(par: str, tarea: str) -> str:
+    """Clave de ``HUELLA_ESPERADA`` que corresponde a ``tarea``.
+
+    El entrenamiento y la evaluación en griego usan la submuestra de 300k
+    (``"en-el-300k"``, valores del issue 007); el resto, la del par (issue 001).
+    """
+    if tarea not in TAREAS:
+        raise ValueError(f"Tarea desconocida: {tarea!r}. Opciones: {TAREAS}")
+    return "en-el-300k" if par == "en-el" and tarea != "busqueda" else par
+
+
+def carpeta_datos_tarea(rutas: RutasEjecutor, par: str, tarea: str) -> Path:
+    """Carpeta de datos que usa ``tarea`` (y cuya huella se verifica)."""
+    return rutas.datos(par) if tarea == "busqueda" else rutas.datos_entrenamiento(par)
+
+
+def es_piloto_entrenamiento(max_epocas: int | None, n_validacion: int | None) -> bool:
+    """Un entrenamiento recortado (prueba de humo) nunca escribe en ``resultados/``."""
+    return max_epocas is not None or n_validacion is not None
+
+
+def salida_entrenamiento(rutas: RutasEjecutor, piloto: bool) -> Path:
+    return rutas.resultados_piloto if piloto else rutas.resultados
+
+
+def ruta_configuracion_finalista(rutas: RutasEjecutor, modelo: str, semilla: int = 0) -> Path | None:
+    """JSON de la búsqueda de latín de la que sale la configuración de ``modelo``.
+
+    ``defecto`` no necesita ninguno. ``mmas`` sale de la caché de MMAS y
+    ``aleatoria`` de la búsqueda aleatoria ya fusionada, ambas de la noche 1 de
+    latín (issue 010). En griego se usan las mismas: la configuración se transfiere
+    desde latín (issue 012).
+    """
+    if modelo not in MODELOS_FINALISTAS:
+        raise ValueError(f"Modelo desconocido: {modelo!r}. Opciones: {MODELOS_FINALISTAS}")
+    base = rutas.resultados / "en-la" / "real"
+    if modelo == "mmas":
+        return base / "cache_aptitud.json"
+    if modelo == "aleatoria":
+        return base / f"aleatoria_semilla{semilla}.json"
+    return None
+
+
+def comando_entrenamiento(
+    carpeta_repo: str | Path,
+    rutas: RutasEjecutor,
+    par: str,
+    modelo: str,
+    semilla: int = 0,
+    max_epocas: int | None = None,
+    n_validacion: int | None = None,
+    python: str = sys.executable,
+) -> list[str]:
+    """Comando de ``entrenar_final.py entrenar`` con artefactos y salida en Drive.
+
+    El mejor modelo queda en ``<salida>/modelos/<par>/<modelo>/``, con ``<salida>``
+    igual a ``resultados/`` o, si se recorta (``max_epocas`` o ``n_validacion``),
+    ``resultados_piloto/``. Se detiene antes de lanzar nada si falta el JSON de la
+    búsqueda del que sale la configuración.
+    """
+    desde = ruta_configuracion_finalista(rutas, modelo, semilla)
+    if desde is not None and not desde.is_file():
+        raise ErrorEjecutor(
+            f"No existe {desde}: la configuración de {modelo!r} sale de la búsqueda de latín de la noche 1 "
+            "(issue 010). Para 'aleatoria', fusiona antes los 3 fragmentos con fusionar.py."
+        )
+    piloto = es_piloto_entrenamiento(max_epocas, n_validacion)
+    comando = [
+        python,
+        str(Path(carpeta_repo) / "entrenar_final.py"),
+        "entrenar",
+        "--par", par,
+        "--nombre", modelo,
+        "--semilla", str(semilla),
+        "--artefactos", str(rutas.artefactos),
+        "--datos", str(rutas.datos_entrenamiento(par)),
+        "--salida", str(salida_entrenamiento(rutas, piloto)),
+    ]  # fmt: skip
+    if desde is not None:
+        comando += ["--desde", str(desde)]
+    if max_epocas is not None:
+        comando += ["--max-epocas", str(max_epocas)]
+    if n_validacion is not None:
+        comando += ["--n-validacion", str(n_validacion)]
+    return comando
+
+
+def comando_evaluacion(
+    carpeta_repo: str | Path,
+    rutas: RutasEjecutor,
+    par: str,
+    piloto: bool = False,
+    incluir_ter: bool = False,
+    python: str = sys.executable,
+) -> list[str]:
+    """Comando de ``entrenar_final.py evaluar``: evalúa en prueba los finalistas ya entrenados del par."""
+    comando = [
+        python,
+        str(Path(carpeta_repo) / "entrenar_final.py"),
+        "evaluar",
+        "--par", par,
+        "--artefactos", str(rutas.artefactos),
+        "--datos", str(rutas.datos_entrenamiento(par)),
+        "--salida", str(salida_entrenamiento(rutas, piloto)),
+    ]  # fmt: skip
+    if incluir_ter:
+        comando.append("--ter")
+    return comando
+
+
+def entrenamiento_terminado(rutas: RutasEjecutor, par: str, modelo: str, piloto: bool = False) -> dict[str, Any] | None:
+    """Resumen de un entrenamiento ya terminado de ``modelo``, o ``None``.
+
+    Sirve para no repetir un entrenamiento de ≈40 min si se vuelve a ejecutar todo
+    el notebook. Un entrenamiento cortado a mitad (sin ``motivo_parada``) cuenta
+    como no terminado: hay que relanzarlo desde el principio.
+    """
+    import json
+
+    carpeta = salida_entrenamiento(rutas, piloto) / "modelos" / par / modelo
+    historial, metadatos = carpeta / "entrenamiento.json", carpeta / "metadatos.json"
+    if not (historial.is_file() and metadatos.is_file()):
+        return None
+    try:
+        resumen = json.loads(historial.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return resumen if resumen.get("motivo_parada") else None
 
 
 def ejecutar_con_salida(comando: list[str], carpeta: str | Path) -> int:
