@@ -8,8 +8,8 @@ Estado al 2026-11-30:
 
 ## Commits a usar
 
-- **Noche 1 (010):** `3d189afa298b20062a8ead9003fe2121dd8154b9`. Cada cuenta abre el notebook de ese mismo commit (enlace en `issues/done/006-ejecutor-en-colab-o-azure.md`) y escribe ese `COMMIT` en la primera celda.
-- **Finalistas (011 y 012) desde Colab:** el notebook de `main`, con un `COMMIT` igual o posterior a `5b741bf` (el valor por defecto, `f42f97a`, sirve). Incluye el entrenamiento completo y su reanudación tras un corte.
+- **Noche 1 (010):** `8b96ca9a595a6bdda16d3d5acda06da29dae3317` (antes `3d189af`; cambiado el 2026-12-01, mismo código de búsqueda). P1 hace `git checkout --detach` a ese commit; las cuentas de Colab usan el notebook de `main` tal cual, cambiando solo `FRAGMENTO`. Guía: `issues/instrucciones-noche-1-010.md`.
+- **Finalistas (011 y 012) desde Colab:** el notebook de `main` con ese mismo `COMMIT` o uno posterior. Incluye el entrenamiento completo, su reanudación tras un corte y la prueba de corte automática.
 
 ## P1: dueño de la GPU (ruta crítica)
 
@@ -57,4 +57,4 @@ Todo lo de P1 está en la ruta crítica o necesita la 4060, así que no conviene
 | Día 2 | 011 | Fusión + apoyo en 011 | 012 | 014: resultados según lleguen |
 | Día 2.5 | 015 (opcional) | Revisión final | Revisión final | Cierre de 014 |
 
-**Lo más urgente:** lanzar la noche 1 (010) con el commit `3d189af`.
+**Lo más urgente:** lanzar la noche 1 (010) con el commit `8b96ca9`.

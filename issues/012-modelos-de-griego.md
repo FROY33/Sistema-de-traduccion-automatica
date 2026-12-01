@@ -15,7 +15,7 @@ Ver PRD: sección *Evaluación final* y *Plan de trabajo* (día 2).
 ## Criterios de aceptación
 
 - [ ] Ambos modelos se entrenan sobre exactamente la misma submuestra (MD5 verificado).
-- [ ] Si una sesión se corta, el entrenamiento se reanuda desde el último punto de control.
+- [x] Si una sesión se corta, el entrenamiento se reanuda desde el último punto de control. *Probado el 2026-12-01 con un corte real en Colab (ver «Prueba de corte real del entrenamiento en Colab»).*
 - [ ] La evaluación en prueba produce chrF y BLEU de ambos, con firma de sacreBLEU, y bootstrap pareado entre ellos.
 - [ ] Las 10 traducciones de ejemplo de griego están exportadas.
 - [ ] Los resultados quedan en Drive con su huella.
@@ -43,7 +43,7 @@ Requiere un `COMMIT` que incluya este cambio (posterior a `56d4d09`) y el notebo
 
 ## Prueba de corte automática
 
-Para comprobar en Colab el segundo criterio sin cortar a mano (requiere un `COMMIT` posterior a este cambio; el `3d189af` de la noche 1 no la tiene), en la celda de configuración del notebook ejecutor:
+Para comprobar en Colab el segundo criterio sin cortar a mano (requiere un `COMMIT` posterior a este cambio; el `8b96ca9` de la noche 1 ya la tiene), en la celda de configuración del notebook ejecutor:
 
 ```python
 TAREA = "entrenamiento"
@@ -56,3 +56,9 @@ PRUEBA_CORTE = 1
 ```
 
 Todo va a `resultados_piloto/` (si ya hay un `resultados_piloto/modelos/en-el/defecto/` terminado de otra prueba, hay que borrarlo antes). *Ejecutar todas*: al terminar la época 1 se ve `Prueba de corte: proceso cortado con la época 1 completa`, se sincroniza Drive y la sesión se desconecta sola (*Desconectar y borrar entorno de ejecución*). Volver a conectar (GPU T4) y *Ejecutar todas* sin cambiar nada: debe verse `Prueba de corte: hay un corte pendiente`, `Reanudando desde la época 1/2`, la línea de la época 2/2, `Reanudado 1 vez/veces tras un corte` y, al final, **`PRUEBA DE CORTE SUPERADA`**; la celda 7 muestra las épocas 1 y 2. Si sale `PRUEBA DE CORTE FALLIDA: <motivo>`, la celda se detiene con ese motivo. El veredicto queda en el registro de `ejecuciones/` y el marcador `ejecuciones/corte_pendiente_entrenamiento_en-el_defecto_semilla0_piloto.json` se borra.
+
+## Prueba de corte real del entrenamiento en Colab (P3, 2026-12-01)
+
+Con `PRUEBA_CORTE = 1` (notebook de `main`, Tesla T4), `TAREA = "entrenamiento"`, `PAR = "en-el"`, `MODELO_A_ENTRENAR = "defecto"`, semilla 0, `MAX_EPOCAS = 2`, `N_VALIDACION = 200`, en `resultados_piloto/`. El notebook cortó la sesión él mismo al terminar la época 1 (chrF de validación 39.84). Al reconectar y *Ejecutar todas* sin cambios: `Prueba de corte: hay un corte pendiente`, `Reanudando desde la época 1/2 (mejor chrF de validación hasta ahora: 39.84, en la época 1)`, época 2/2 con pérdida 3.071 y chrF de validación **54.42** (mejor, guardado), 274 s; `Reanudado 1 vez/veces tras un corte`, parada por `tope_epocas`, tiempo total 10.4 min y **`PRUEBA DE CORTE SUPERADA`**. Registro en `ejecuciones/20261201-062105_entrenamiento_defecto_en-el.json`. Esto también sirve como prueba de humo de `TAREA = "entrenamiento"` en la T4.
+
+**Aviso de memoria:** al reanudar apareció `CUDACachingAllocator ... memory allocation failed with OOM ... trying to allocate 522190848 bytes (free: 343736320, total: 15637086208)`. Fue solo un aviso: el asignador liberó su caché, reintentó y la época terminó sin error. Pero indica que la configuración por defecto ya llena casi los 15 GB de la T4. Si la mejor de MMAS es más grande (más `d_model`, capas o `multiplicador_ffn`), puede dar una falta de memoria real en el entrenamiento de 6 épocas. Hay que revisar su tamaño antes de lanzarla y vigilar la primera época.
