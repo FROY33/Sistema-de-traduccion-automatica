@@ -63,7 +63,7 @@ Falta:
 - `TAREA = "evaluacion"` evalúa en prueba todos los finalistas entrenados del par y escribe `resultados/prueba/` en Drive.
 - En griego se entrena con la submuestra `artefactos/datos/en_el_300k/` y se verifica su huella con la clave `en-el-300k` de `HUELLA_ESPERADA` (valores del issue 007).
 - Prueba de humo: `MAX_EPOCAS = 1` y `N_VALIDACION = 200`; con cualquiera de los dos fijado, todo va a `resultados_piloto/`.
-- Limitación: un entrenamiento cortado por Colab **no se reanuda**; al volver a ejecutar todo empieza desde el principio (un modelo griego de 6 épocas debería caber en una sesión).
+- Si Colab corta un entrenamiento, al volver a ejecutar todo **se reanuda desde la última época completa** (estado guardado en `resultados/modelos/<par>/<modelo>.reanudacion/`, se borra al terminar). Añadido por P2 el 2026-11-30.
 
 Lógica en `traduccion/ejecutor.py` (`comando_entrenamiento`, `comando_evaluacion`, `entrenamiento_terminado`, `clave_huella`, `RutasEjecutor.datos_entrenamiento`), probada en `tests/test_ejecutor_entrenamiento.py`, incluida una prueba de extremo a extremo que entrena y evalúa con los mismos comandos sobre una carpeta de Drive simulada. Falta una prueba de humo en Colab con la T4 (`TAREA = "entrenamiento"`, `MODELO_A_ENTRENAR = "defecto"`, `MAX_EPOCAS = 1`, `N_VALIDACION = 200`, y después `TAREA = "evaluacion"` requiere un `mmas`, que existirá tras la noche 1).
 

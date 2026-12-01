@@ -32,3 +32,11 @@ Ver PRD: sección *Evaluación final* y *Plan de trabajo* (día 2).
 Por número, del PRD de origen:
 
 - Historia de usuario 55
+
+## Reanudación del entrenamiento (P2, 2026-11-30)
+
+El criterio *«Si una sesión se corta, el entrenamiento se reanuda desde el último punto de control»* ya está implementado en `traduccion/entrenamiento_completo.py`: tras cada época se guarda el estado completo (pesos actuales, optimizador, calendario, escalador de fp16, parada temprana, historial y generadores aleatorios) en `resultados/modelos/en-el/<modelo>.reanudacion/estado.pt`. Si Colab corta, volver a ejecutar todo el notebook con la misma configuración retoma desde la última época completa (solo se pierde la época en curso) y lo indica con `Reanudando desde la época N`. El estado solo se usa si es del mismo entrenamiento (configuración, semilla, datos, tokenizador…); si no, se detiene con un error claro. Se borra al terminar. `entrenar_final.py entrenar --desde-cero` rehace un finalista desde el principio.
+
+Probado en `tests/test_reanudacion_entrenamiento.py`: un entrenamiento cortado a mitad y reanudado da **exactamente** el mismo historial y los mismos pesos que uno sin cortes. Falta comprobarlo en Colab (cortar con *Desconectar y borrar entorno* durante la segunda época y relanzar); se puede hacer en la primera sesión real de este issue.
+
+Requiere un `COMMIT` que incluya este cambio (posterior a `56d4d09`) y el notebook de `main`.

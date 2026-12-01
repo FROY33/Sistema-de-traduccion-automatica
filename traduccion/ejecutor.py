@@ -493,7 +493,8 @@ def entrenamiento_terminado(rutas: RutasEjecutor, par: str, modelo: str, piloto:
 
     Sirve para no repetir un entrenamiento de ≈40 min si se vuelve a ejecutar todo
     el notebook. Un entrenamiento cortado a mitad (sin ``motivo_parada``) cuenta
-    como no terminado: hay que relanzarlo desde el principio.
+    como no terminado: al relanzarlo, ``entrenar_final.py`` lo retoma desde la
+    última época completa.
     """
     import json
 

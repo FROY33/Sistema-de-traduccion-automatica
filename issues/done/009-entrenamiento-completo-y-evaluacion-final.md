@@ -49,7 +49,7 @@ Decisiones (valores por defecto, cambiables por línea de comandos):
 - Evaluación de validación al final de cada época, con decodificación voraz; paciencia de 3 épocas; tope de 20 épocas en latín y 6 en griego.
 - Latín usa la validación completa. Griego usa una muestra fija de 5 000 pares de validación (misma función de muestra fija que la búsqueda), porque decodificar los ≈110 000 pares en cada época costaría más que la época. Se declara en el artículo.
 - Bootstrap pareado de sacreBLEU (1 000 remuestreos, semilla fija); si los dos sistemas empatan exactamente se reporta p = 1.0.
-- El entrenamiento no se reanuda tras una interrupción: se conserva el mejor modelo guardado hasta ese momento.
+- ~~El entrenamiento no se reanuda tras una interrupción.~~ Actualizado el 2026-11-30: se reanuda desde la última época completa (ver issue 012).
 
 Pendiente para P1 en la 4060 (unos minutos):
 

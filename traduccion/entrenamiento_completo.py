@@ -11,6 +11,9 @@ más tiempo:
   con ``evaluacion.ParadaTemprana`` (paciencia sobre chrF o tope de épocas).
 - ``guardar_punto_de_control`` y ``cargar_punto_de_control``: el mejor modelo en
   disco (``save_pretrained``) con sus metadatos y su huella.
+- Reanudación: al final de cada época se guarda el estado completo del
+  entrenamiento en ``modelos/<par>/<nombre>.reanudacion/``; si el proceso se corta,
+  relanzarlo retoma desde la última época completa (issue 012).
 - ``decodificar``: voraz o con búsqueda en haz (haz 5 y penalización de longitud
   1.0 en la evaluación final, idénticos para todos los modelos).
 - ``evaluar_en_prueba``: **el único punto del código que carga la partición de
@@ -28,6 +31,7 @@ Estructura de carpetas (bajo ``salida``, por defecto ``resultados/``)::
     modelos/<par>/<nombre>/                 # mejor punto de control (config.json, pesos)
     modelos/<par>/<nombre>/metadatos.json   # configuración, época, chrF de validación, huella
     modelos/<par>/<nombre>/entrenamiento.json  # historial por época y motivo de parada
+    modelos/<par>/<nombre>.reanudacion/     # estado para reanudar (se borra al terminar)
     prueba/resultados_prueba.json           # evaluación final (todas las parejas par–modelo)
     prueba/ejemplos_<par>.json              # 10 traducciones de ejemplo por par
     prueba/hipotesis/<par>_<nombre>.txt     # traducción completa de la prueba (una por línea)
@@ -37,6 +41,8 @@ from __future__ import annotations
 
 import gc
 import json
+import os
+import random
 import time
 from pathlib import Path
 from typing import Any, Callable, Mapping
@@ -217,6 +223,90 @@ def cargar_punto_de_control(carpeta: str | Path, dispositivo: str | torch.device
 # ---------------------------------------------------------------------------
 
 
+def carpeta_reanudacion(carpeta: str | Path) -> Path:
+    """Carpeta del estado de reanudación de un finalista: ``<carpeta del modelo>.reanudacion``.
+
+    Va junto a la carpeta del mejor modelo y no dentro, porque esa se reemplaza
+    entera cada vez que se guarda un nuevo mejor punto de control.
+    """
+    carpeta = Path(carpeta)
+    return carpeta.with_name(carpeta.name + ".reanudacion")
+
+
+#: Campos que deben coincidir para retomar un entrenamiento cortado; si alguno
+#: cambia, el estado guardado es de otro entrenamiento y no se usa.
+CAMPOS_REANUDACION = (
+    "par",
+    "nombre",
+    "configuracion",
+    "semilla",
+    "paciencia",
+    "max_epocas",
+    "tokens_por_lote",
+    "tamano_validacion",
+    "md5_validacion",
+    "md5_tokenizador",
+    "tamano_entrenamiento",
+)
+
+
+class EstadoIncompatible(ValueError):
+    """El estado de reanudación guardado no corresponde a este entrenamiento."""
+
+
+def _estados_rng() -> dict[str, Any]:
+    estados: dict[str, Any] = {"python": random.getstate(), "torch": torch.get_rng_state()}
+    if torch.cuda.is_available():
+        estados["cuda"] = torch.cuda.get_rng_state_all()
+    try:
+        import numpy as np
+
+        estados["numpy"] = np.random.get_state()
+    except ImportError:  # pragma: no cover
+        pass
+    return estados
+
+
+def _restaurar_rng(estados: Mapping[str, Any]) -> None:
+    random.setstate(estados["python"])
+    torch.set_rng_state(estados["torch"].cpu())
+    if "cuda" in estados and torch.cuda.is_available():
+        try:
+            torch.cuda.set_rng_state_all([e.cpu() for e in estados["cuda"]])
+        except (RuntimeError, ValueError):  # otra cantidad de GPU: solo afecta al dropout
+            pass
+    if "numpy" in estados:
+        import numpy as np
+
+        np.random.set_state(estados["numpy"])
+
+
+def _guardar_estado(ruta: Path, estado: Mapping[str, Any]) -> None:
+    """``torch.save`` a un temporal y reemplazo: un corte a mitad no deja un estado roto."""
+    ruta.parent.mkdir(parents=True, exist_ok=True)
+    temporal = ruta.with_name(ruta.name + ".tmp")
+    torch.save(dict(estado), temporal)
+    os.replace(temporal, ruta)
+
+
+def _cargar_estado(ruta: Path, dispositivo: torch.device) -> dict[str, Any] | None:
+    if not ruta.is_file():
+        return None
+    return torch.load(ruta, map_location=dispositivo, weights_only=False)
+
+
+def _identidad(resumen: Mapping[str, Any]) -> dict[str, Any]:
+    return {campo: resumen.get(campo) for campo in CAMPOS_REANUDACION}
+
+
+def _diferencias(guardada: Mapping[str, Any], actual: Mapping[str, Any]) -> list[str]:
+    return [
+        f"{campo}: guardado {guardada.get(campo)!r}, ahora {actual.get(campo)!r}"
+        for campo in CAMPOS_REANUDACION
+        if guardada.get(campo) != actual.get(campo)
+    ]
+
+
 def entrenar_completo(
     configuracion: dict[str, Any],
     par: str,
@@ -234,6 +324,7 @@ def entrenar_completo(
     tope_parametros: int = modulo_modelo.TOPE_PARAMETROS,
     dispositivo: str | torch.device | None = None,
     fp16: bool | None = None,
+    desde_cero: bool = False,
     progreso: Callable[[str], None] | None = None,
 ) -> dict[str, Any]:
     """Entrena ``configuracion`` a convergencia y guarda el mejor punto de control.
@@ -244,6 +335,16 @@ def entrenar_completo(
     cuando el chrF no mejora durante ``paciencia`` épocas seguidas o al llegar a
     ``max_epocas`` (por defecto ``MAX_EPOCAS[par]``).
 
+    **Reanudación** (issue 012): al final de cada época se guarda en
+    ``carpeta_reanudacion(...)`` el estado completo (pesos actuales, optimizador,
+    calendario, escalador de fp16, parada temprana, historial y generadores
+    aleatorios). Si el proceso se corta, volver a llamar con los mismos argumentos
+    retoma desde la última época completa, como si no se hubiera cortado. El estado
+    solo se usa si coinciden los ``CAMPOS_REANUDACION`` (si no, se lanza
+    ``EstadoIncompatible``) y se borra al terminar. Si el entrenamiento ya había
+    terminado, devuelve su resumen sin entrenar de nuevo. ``desde_cero=True``
+    descarta el estado y el resumen previos y empieza desde el principio.
+
     Los lotes y su orden por época son los mismos que en la búsqueda (dependen solo
     de los datos, ``tokens_por_lote`` y ``semilla``). Una falta de memoria aquí sí
     lanza la excepción: un finalista que no cabe no debe pasar desapercibido.
@@ -252,6 +353,8 @@ def entrenar_completo(
     validación, el motivo de parada, tiempos y huella; también se escribe en
     ``<carpeta del modelo>/entrenamiento.json``.
     """
+    import shutil
+
     _validar_nombre(par, nombre)
     inicio = time.perf_counter()
     if max_epocas is None:
@@ -287,8 +390,47 @@ def entrenar_completo(
 
     carpeta = carpeta_modelo(salida, par, nombre)
     carpeta.parent.mkdir(parents=True, exist_ok=True)
+    ruta_estado = carpeta_reanudacion(carpeta) / "estado.pt"
     longitud_maxima = modulo_datos.MAX_LEN.get(par, 160)
     tokens_por_epoca = entrenamiento.tokens_objetivo()
+
+    resumen: dict[str, Any] = {
+        "par": par,
+        "nombre": nombre,
+        "configuracion": dict(configuracion),
+        "semilla": semilla,
+        "parametros": parametros,
+        "paciencia": paciencia,
+        "max_epocas": max_epocas,
+        "tamano_validacion": len(validacion),
+        "validacion_completa": tamano_validacion is None,
+        "md5_validacion": modulo_entrenamiento.md5_indices(indices_validacion),
+        "md5_tokenizador": huella.get("md5_tokenizador"),
+        "tamano_entrenamiento": len(entrenamiento),
+        "tokens_por_lote": tokens_por_lote,
+        "tokens_por_epoca": tokens_por_epoca,
+        "dispositivo": str(dispositivo),
+        "fp16": usar_fp16,
+        "carpeta_modelo": str(carpeta),
+        "historial": [],
+        "reanudaciones": 0,
+        "huella": huella,
+    }
+    identidad = _identidad(resumen)
+
+    if desde_cero:
+        shutil.rmtree(carpeta_reanudacion(carpeta), ignore_errors=True)
+        if (carpeta / NOMBRE_HISTORIAL).exists():
+            (carpeta / NOMBRE_HISTORIAL).unlink()
+    else:
+        # ¿Ya terminó este mismo entrenamiento? Entonces no se repite.
+        ruta_historial = carpeta / NOMBRE_HISTORIAL
+        if ruta_historial.is_file() and (carpeta / NOMBRE_METADATOS).is_file():
+            previo = json.loads(ruta_historial.read_text(encoding="utf-8"))
+            if previo.get("motivo_parada") and not _diferencias(previo, identidad):
+                if progreso is not None:
+                    progreso("  Este entrenamiento ya había terminado: no se repite (usa desde_cero para rehacerlo).")
+                return previo
 
     modulo_entrenamiento.fijar_semilla(semilla)
     modelo = modulo_modelo.construir_modelo(configuracion, vocabulario, tope_parametros).to(dispositivo)
@@ -308,40 +450,55 @@ def entrenar_completo(
     lotes = modulo_datos.construir_lotes(entrenamiento, tokens_por_lote, semilla)
     if not lotes:
         raise ValueError("La partición de entrenamiento está vacía.")
+    resumen["lotes_por_epoca"] = len(lotes)
 
     parada = evaluacion.ParadaTemprana(paciencia=paciencia, max_epocas=max_epocas)
-    historial: list[dict[str, Any]] = []
-    resumen: dict[str, Any] = {
-        "par": par,
-        "nombre": nombre,
-        "configuracion": dict(configuracion),
-        "semilla": semilla,
-        "parametros": parametros,
-        "paciencia": paciencia,
-        "max_epocas": max_epocas,
-        "tamano_validacion": len(validacion),
-        "validacion_completa": tamano_validacion is None,
-        "md5_validacion": modulo_entrenamiento.md5_indices(indices_validacion),
-        "tokens_por_lote": tokens_por_lote,
-        "tokens_por_epoca": tokens_por_epoca,
-        "lotes_por_epoca": len(lotes),
-        "dispositivo": str(dispositivo),
-        "fp16": usar_fp16,
-        "carpeta_modelo": str(carpeta),
-        "historial": historial,
-        "huella": huella,
-    }
+    primera_epoca, pasos, tiempo_previo = 0, 0, 0.0
+
+    estado = None if desde_cero else _cargar_estado(ruta_estado, dispositivo)
+    if estado is not None:
+        diferencias = _diferencias(estado["identidad"], identidad)
+        if diferencias:
+            raise EstadoIncompatible(
+                f"El estado de reanudación en {ruta_estado.parent} es de otro entrenamiento:\n  "
+                + "\n  ".join(diferencias)
+                + "\nBórralo o usa desde_cero (en entrenar_final.py, --desde-cero) para empezar de nuevo."
+            )
+        modelo.load_state_dict(estado["modelo"])
+        optimizador.load_state_dict(estado["optimizador"])
+        calendario.load_state_dict(estado["calendario"])
+        escalador.load_state_dict(estado["escalador"])
+        for clave, valor in estado["parada"].items():
+            setattr(parada, clave, valor)
+        _restaurar_rng(estado["rng"])
+        primera_epoca, pasos = int(estado["epoca"]), int(estado["pasos"])
+        tiempo_previo = float(estado.get("tiempo", 0.0))
+        resumen["historial"] = list(estado["historial"])
+        resumen["reanudaciones"] = int(estado.get("reanudaciones", 0)) + 1
+        resumen.update(
+            mejor_epoca=parada.mejor_evaluacion,
+            mejor_chrf_validacion=parada.mejor,
+            epocas_entrenadas=primera_epoca,
+            pasos=pasos,
+        )
+        if progreso is not None:
+            progreso(
+                f"  Reanudando desde la época {primera_epoca}/{max_epocas} "
+                f"(mejor chrF de validación hasta ahora: {parada.mejor:.2f}, en la época {parada.mejor_evaluacion})."
+            )
+    historial: list[dict[str, Any]] = resumen["historial"]
 
     def escribir_historial() -> None:
-        resumen["tiempo"] = time.perf_counter() - inicio
+        resumen["tiempo"] = tiempo_previo + time.perf_counter() - inicio
         carpeta.mkdir(parents=True, exist_ok=True)
         busqueda.escribir_json_atomico(carpeta / NOMBRE_HISTORIAL, resumen)
 
-    pasos = 0
     if dispositivo.type == "cuda":
         torch.cuda.reset_peak_memory_stats(dispositivo)
     try:
-        for epoca in range(max_epocas):
+        for epoca in range(primera_epoca, max_epocas):
+            if parada.debe_parar:  # el corte llegó justo después de decidir parar
+                break
             inicio_epoca = time.perf_counter()
             modelo.train()
             perdidas = []
@@ -397,6 +554,29 @@ def entrenar_completo(
                 pasos=pasos,
             )
             escribir_historial()
+            _guardar_estado(
+                ruta_estado,
+                {
+                    "identidad": identidad,
+                    "epoca": numero_epoca,
+                    "pasos": pasos,
+                    "tiempo": resumen["tiempo"],
+                    "reanudaciones": resumen["reanudaciones"],
+                    "modelo": modelo.state_dict(),
+                    "optimizador": optimizador.state_dict(),
+                    "calendario": calendario.state_dict(),
+                    "escalador": escalador.state_dict(),
+                    "parada": {
+                        "mejor": parada.mejor,
+                        "mejor_evaluacion": parada.mejor_evaluacion,
+                        "evaluaciones": parada.evaluaciones,
+                        "sin_mejora": parada.sin_mejora,
+                        "motivo": parada.motivo,
+                    },
+                    "historial": historial,
+                    "rng": _estados_rng(),
+                },
+            )
             if progreso is not None:
                 progreso(
                     f"  época {numero_epoca}/{max_epocas} | pérdida {historial[-1]['perdida']:.3f} | "
@@ -412,8 +592,10 @@ def entrenar_completo(
         del modelo, optimizador, calendario, escalador
         _liberar_memoria(dispositivo)
 
-    resumen["motivo_parada"] = parada.motivo or "tope_epocas"
+    resumen["motivo_parada"] = parada.motivo or evaluacion.MOTIVO_TOPE_EPOCAS
     escribir_historial()
+    # Terminado: el estado de reanudación ya no hace falta (pesa ≈3 veces el modelo).
+    shutil.rmtree(carpeta_reanudacion(carpeta), ignore_errors=True)
     return resumen
 
 

@@ -20,6 +20,10 @@ conjunto de prueba:
     python entrenar_final.py evaluar --par en-el --datos artefactos/datos/en_el_300k
 
 Prueba de humo rápida (pocos minutos en la 4060): ``--max-epocas 1 --n-validacion 500``.
+
+Si el entrenamiento se corta (Colab, apagón), volver a lanzar el mismo comando lo
+retoma desde la última época completa; si ya había terminado, no se repite. Para
+rehacerlo desde el principio: ``--desde-cero``.
 Los modelos quedan en ``resultados/modelos/<par>/<nombre>/`` y los resultados en
 ``resultados/prueba/`` (el formato que lee ``notebooks/resultados.ipynb``).
 """
@@ -62,6 +66,11 @@ def analizar_argumentos(argumentos: list[str] | None = None) -> argparse.Namespa
         "--desde", default=None, help="JSON de resultados de búsqueda: se toma su mejor configuración con estado ok."
     )
     entrenar.add_argument("--semilla", type=int, default=0, help="Semilla del entrenamiento.")
+    entrenar.add_argument(
+        "--desde-cero",
+        action="store_true",
+        help="Descarta el estado de reanudación y el entrenamiento previo de este finalista y empieza de nuevo.",
+    )
     entrenar.add_argument("--paciencia", type=int, default=None, help="Épocas sin mejora de chrF antes de parar (por defecto, 3).")
     entrenar.add_argument("--max-epocas", type=int, default=None, help="Tope de épocas (por defecto, 20 en latín y 6 en griego).")
     entrenar.add_argument(
@@ -136,6 +145,8 @@ def ejecutar_entrenar(args: argparse.Namespace) -> int:
         opciones["max_epocas"] = args.max_epocas
     if args.n_validacion is not None:
         opciones["tamano_validacion"] = args.n_validacion
+    if args.desde_cero:
+        opciones["desde_cero"] = True
 
     print(f"Par: {args.par} | finalista: {args.nombre} | semilla: {args.semilla}")
     print(f"Configuración: {configuracion}")
@@ -143,6 +154,8 @@ def ejecutar_entrenar(args: argparse.Namespace) -> int:
         configuracion, args.par, args.nombre, args.semilla, progreso=print, **opciones
     )
     print()
+    if resumen.get("reanudaciones"):
+        print(f"Reanudado {resumen['reanudaciones']} vez/veces tras un corte.")
     print(f"Motivo de parada: {resumen['motivo_parada']} | épocas entrenadas: {resumen['epocas_entrenadas']}")
     print(f"Mejor época: {resumen['mejor_epoca']} | chrF de validación: {resumen['mejor_chrf_validacion']:.2f}")
     print(f"Validación: {resumen['tamano_validacion']} pares ({'completa' if resumen['validacion_completa'] else 'muestra fija'})")
