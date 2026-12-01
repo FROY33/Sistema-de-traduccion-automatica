@@ -30,7 +30,7 @@ Hecha con `notebooks/ejecutor_colab.ipynb` en el commit `6577ad77257b3793191fd7d
 - **Búsqueda aleatoria con presupuesto mínimo** (20 000 tokens, semilla 0, 9 evaluaciones repartidas en los 3 fragmentos, ejecutados uno tras otro en la misma cuenta): las 9 terminaron `ok`, ninguna sin memoria (la mayor tenía 35.6M parámetros), con 7–27 s por evaluación. Aptitud 0 en todas, como se espera con tan pocos lotes: pérdida final finita (≈9.05) e hipótesis vacías.
 - **Fusión:** `fusionar.py` junta los 3 fragmentos en `aleatoria_semilla0.json`: 9 resultados, 0 duplicados, huellas coherentes (mismo commit, tokenizador, 78 463 pares y presupuesto).
 - **Presupuesto real en la T4** (configuración por defecto, 5 710 128 tokens ≈ 2 épocas, guardado como piloto en `defecto_semilla0.json`): aptitud **0.1117** (chrF 11.17) frente a 0.1164 en la 4060 (issue 003); diferencia 0.0047. La pérdida baja de 8.07 a 6.17; fp16 funciona en la T4. Tiempo: **140.2 s** (frente a 126 s en la 4060). Con ese ritmo, un fragmento de la noche 1 (13–14 evaluaciones) tomaría unos 33 min en Colab, aunque las configuraciones más grandes que la de defecto tardarán más.
-- **Reanudación tras un corte real de Colab:** _pendiente_.
+- **Reanudación tras un corte real de Colab:** superada el 2026-12-01 con la prueba de corte automática (`PRUEBA_CORTE = 1`, commit `879be0b`, Tesla T4): corte con 1 evaluación guardada; al relanzar, 39 nuevas hasta el total de 40, sin repeticiones. Detalle en `issues/done/006-ejecutor-en-colab-o-azure.md`, sección *Prueba de corte real en Colab*.
 
 Esto respalda, para el lado de Colab, los criterios 2 (sin faltas de memoria) y 4 (fusión y huellas coherentes); los criterios de MMAS en la 4060 siguen a cargo de P1.
 

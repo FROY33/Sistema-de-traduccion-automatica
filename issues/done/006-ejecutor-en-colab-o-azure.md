@@ -20,7 +20,7 @@ Ver PRD: sección *Ejecución* y *Reproducibilidad*.
 - [x] Antes de entrenar, comprueba que el MD5 de los tokenizadores y el tamaño de los datos coinciden con los anotados en `issues/001-regenerar-artefactos-y-entorno.md`, y se detiene si no.
 - [x] Cada uno de los 3 integrantes sin GPU ejecuta un fragmento mínimo con éxito y sus resultados aparecen en Drive. *P2 y P3 en el piloto; para P4 se acordó que cuenta su fragmento de la noche 1 (ver «Cierre»).*
 - [x] La huella de esos resultados indica GPU T4 (o la de Azure) y el commit fijado.
-- [x] Si la sesión se corta, al relanzar continúa desde la caché sin repetir evaluaciones. *Probado en modo local y con pruebas automáticas; el corte real en Colab queda como riesgo aceptado (ver «Cierre»).*
+- [x] Si la sesión se corta, al relanzar continúa desde la caché sin repetir evaluaciones. *Probado en modo local, con pruebas automáticas y, el 2026-12-01, con un corte real en Colab (ver «Prueba de corte real en Colab»).*
 
 ## Bloqueado por
 
@@ -77,3 +77,7 @@ Se cierra para no seguir bloqueando la noche 1 (issue 010), con dos criterios cu
 - **Corte real en Colab:** la reanudación desde la caché está probada en modo local (0 evaluaciones nuevas al relanzar) y con pruebas automáticas (caché truncada). El intento en Colab del 2026-11-30 (semilla 3, fragmento 3 de 3, 300 000 tokens) no sirvió como prueba: el corte llegó cuando el fragmento ya había terminado (`nuevas en esta ejecución: 0`), porque la búsqueda aleatoria no imprime nada hasta el final y no se veía cuándo cortar. Riesgo aceptado: si una sesión se corta en la noche 1, se relanza con la misma configuración y se anota en el issue 010 cuántas evaluaciones nuevas hizo (debe ser el total del fragmento menos las ya guardadas).
 
 **Para la noche 1:** cada cuenta abre el notebook del commit `3d189afa298b20062a8ead9003fe2121dd8154b9` (enlace en «Falta») y escribe ese `COMMIT`. **Para los issues 011 y 012** (entrenamiento desde Colab): notebook de `main` con un `COMMIT` igual o posterior a `5b741bf` (incluye la reanudación del entrenamiento).
+
+## Prueba de corte real en Colab (P3, 2026-12-01)
+
+Con `PRUEBA_CORTE = 1` (commit `879be0bb6943a59062e47f74c65cb2b412564b2c`, Tesla T4, PyTorch 2.14.1+cu130), búsqueda aleatoria, semilla 0, fragmento 1 de 1, aptitud falsa, 40 evaluaciones. El notebook cortó la sesión él mismo (`drive.flush_and_unmount()` + `runtime.unassign()`) a las 05:50:31 con **1** evaluación guardada en Drive. Al reconectar y *Ejecutar todas*, completó las 39 restantes sin repetir la guardada (total 40) y registró `PRUEBA DE CORTE SUPERADA` (código de salida 0, sin problemas) en `ejecuciones/20261201-055417_busqueda_aleatoria_en-la.json`. Esto cierra el riesgo aceptado del «Cierre»: Drive conserva lo escrito antes del corte y la caché reanuda igual que en modo local. Se usó la aptitud falsa; la reanudación desde la caché no depende del tipo de aptitud.
