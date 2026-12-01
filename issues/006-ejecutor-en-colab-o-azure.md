@@ -43,14 +43,15 @@ Hecho:
 - `traduccion/ejecutor.py` + `tests/test_ejecutor.py`: comprobación del commit, MD5 del tokenizador, MD5 y tamaño en bytes de la carpeta de datos, dependencias para Colab, aviso de versión de PyTorch, nombre de la GPU, comando de búsqueda y reanudación tras un corte (probada truncando la caché).
 - Probado de extremo a extremo en **modo local** (Drive simulado en una carpeta temporal, artefactos simulados, `--aptitud falsa`, sin GPU); al relanzarlo continuó con 0 evaluaciones nuevas.
 - Azure: descartado (cuota de GPU 0, ver `issues/done/002-verificar-cuota-gpu-azure.md`); no se hace versión para VM.
+- la noche 1 usa `3d189afa298b20062a8ead9003fe2121dd8154b9` (decidido en el cierre del 008). Cada cuenta abre el notebook de ese mismo commit (https://colab.research.google.com/github/Jeffreyrvs/Sistema-de-traducci-n-autom-tica/blob/3d189afa298b20062a8ead9003fe2121dd8154b9/notebooks/ejecutor_colab.ipynb) y escribe ese `COMMIT` en la primera celda: el notebook de `main` es más nuevo y no funciona con ese commit. Para entrenar finalistas (issues 011 y 012) se usa el notebook de `main` con un `COMMIT` igual o posterior a `6e098e3`. El repositorio es público, así que Colab no necesita token.
 
 Falta:
 
 - ~~Ruta real de la carpeta compartida de Drive y artefactos con la estructura `artefactos/tok_*.model` y `artefactos/datos/en_*`.~~ Hecho: el notebook localiza la carpeta por su ID (`ID_CARPETA_DRIVE`) y los artefactos están en Drive.
 - ~~Anotar la huella de los artefactos en el issue 001 y copiarla en `HUELLA_ESPERADA`.~~ Hecho (calculada en Colab el 2026-11-25).
-- Fijar `COMMIT` en el commit que se use para la noche 1 (hoy apunta al commit del módulo del ejecutor) y subirlo a GitHub; si el repositorio es privado, la clonación en Colab necesita un token.
 - ~~Comprobar en Colab que las versiones fijadas (probadas con Python 3.14) se instalan en su versión de Python.~~ Hecho: en Colab (Python 3.13.16) se instalan todas; PyTorch queda en el de Colab (2.14.1+cu130 frente al 2.15.0 fijado), con aviso y registrado en la huella.
 - ~~Aptitud real (issue 003) desde Colab, con la GPU en la huella.~~ Hecho: con `PRESUPUESTO_TOKENS` y `PRESUPUESTO_EVALUACIONES` el notebook corre el piloto (resultados en `resultados_piloto/`, nunca en `resultados/`); la huella indica `Tesla T4` y el commit fijado. Detalle en `issues/008-corrida-piloto.md`, sección *Verificación en Colab*.
+~~Fijar `COMMIT` en el commit que se use para la noche 1.~~ 
 - ~~Entrenamiento completo (issue 009): marcador `TODO issue 009` en la celda de lanzamiento.~~ Hecho por P2 (2026-11-30), ver abajo.
 - P3 ejecutó los 3 fragmentos mínimos en su cuenta (9 evaluaciones `ok`, fusión coherente). **P2 hecho (2026-11-26):** fragmento 2 de 3 de la semilla 1 en su cuenta (Tesla T4, commit `3d189afa298b20062a8ead9003fe2121dd8154b9`, árbol limpio, `md5_tokenizador` `e5bc5e38…`, 78 463 pares, presupuesto 20 000 tokens), 3 evaluaciones guardadas en `resultados_piloto/` de Drive. Falta que **P4** ejecute al menos un fragmento mínimo en su cuenta (`APTITUD = "real"`, `PRESUPUESTO_TOKENS = "minimo"`, `PRESUPUESTO_EVALUACIONES = 9`, su `FRAGMENTO`) y comprobar la reanudación cortando una sesión real (*Desconectar y borrar entorno* a mitad de la celda 6).
 
