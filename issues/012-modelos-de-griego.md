@@ -40,3 +40,19 @@ El criterio *«Si una sesión se corta, el entrenamiento se reanuda desde el úl
 Probado en `tests/test_reanudacion_entrenamiento.py`: un entrenamiento cortado a mitad y reanudado da **exactamente** el mismo historial y los mismos pesos que uno sin cortes. Falta comprobarlo en Colab (cortar con *Desconectar y borrar entorno* durante la segunda época y relanzar); se puede hacer en la primera sesión real de este issue.
 
 Requiere un `COMMIT` que incluya este cambio (posterior a `56d4d09`) y el notebook de `main`.
+
+## Prueba de corte automática
+
+Para comprobar en Colab el segundo criterio sin cortar a mano (requiere un `COMMIT` posterior a este cambio; el `3d189af` de la noche 1 no la tiene), en la celda de configuración del notebook ejecutor:
+
+```python
+TAREA = "entrenamiento"
+PAR = "en-el"
+MODELO_A_ENTRENAR = "defecto"
+SEMILLA = 0
+MAX_EPOCAS = 2
+N_VALIDACION = 200
+PRUEBA_CORTE = 1
+```
+
+Todo va a `resultados_piloto/` (si ya hay un `resultados_piloto/modelos/en-el/defecto/` terminado de otra prueba, hay que borrarlo antes). *Ejecutar todas*: al terminar la época 1 se ve `Prueba de corte: proceso cortado con la época 1 completa`, se sincroniza Drive y la sesión se desconecta sola (*Desconectar y borrar entorno de ejecución*). Volver a conectar (GPU T4) y *Ejecutar todas* sin cambiar nada: debe verse `Prueba de corte: hay un corte pendiente`, `Reanudando desde la época 1/2`, la línea de la época 2/2, `Reanudado 1 vez/veces tras un corte` y, al final, **`PRUEBA DE CORTE SUPERADA`**; la celda 7 muestra las épocas 1 y 2. Si sale `PRUEBA DE CORTE FALLIDA: <motivo>`, la celda se detiene con ese motivo. El veredicto queda en el registro de `ejecuciones/` y el marcador `ejecuciones/corte_pendiente_entrenamiento_en-el_defecto_semilla0_piloto.json` se borra.

@@ -9,7 +9,10 @@ El notebook solo orquesta; lo no trivial vive aquí para poder probarlo:
 - dependencias a instalar en Colab sin reinstalar PyTorch ni el kernel;
 - nombre de la GPU y registro de cada ejecución en Drive;
 - comandos de búsqueda (``buscar.py``) y de entrenamiento completo y evaluación
-  final de los finalistas (``entrenar_final.py``, issues 009, 011 y 012).
+  final de los finalistas (``entrenar_final.py``, issues 009, 011 y 012);
+- prueba de corte automática (``PRUEBA_CORTE`` en el notebook): corta la sesión en
+  el momento justo y, al relanzar, verifica que la búsqueda o el entrenamiento se
+  reanudaron sin repetir ni perder trabajo.
 
 No importa PyTorch al cargarse: funciona en una máquina sin GPU.
 """
@@ -17,17 +20,28 @@ No importa PyTorch al cargarse: funciona en una máquina sin GPU.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
+import queue
 import re
 import subprocess
 import sys
+import threading
 import time
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from importlib import metadata
 from pathlib import Path
 from typing import Any
 
-from .busqueda import escribir_json_atomico, md5_archivo
+from .busqueda import (
+    PRESUPUESTO_POR_DEFECTO,
+    VARIABLE_RETARDO_FALSA,
+    escribir_json_atomico,
+    evaluaciones_del_fragmento,
+    md5_archivo,
+    ruta_resultados,
+)
 
 #: Artefactos de cada par dentro de la carpeta ``artefactos/`` de Drive
 #: (los mismos nombres que genera ``notebooks/Proyecto_final_NLP_AB.ipynb``).
@@ -539,3 +553,529 @@ def registrar_ejecucion(rutas: RutasEjecutor, datos: dict[str, Any]) -> Path:
     ruta = rutas.ejecuciones / f"{nombre}.json"
     escribir_json_atomico(ruta, {"fecha": time.strftime("%Y-%m-%d %H:%M:%S"), **datos})
     return ruta
+
+
+# ---------------------------------------------------------------------------
+# Prueba de corte automática (``PRUEBA_CORTE`` en el notebook)
+# ---------------------------------------------------------------------------
+#
+# Primera ejecución: se vigila el subproceso y, en cuanto hay ``n`` evaluaciones
+# nuevas guardadas (búsqueda) o la época ``n`` está completa y la siguiente ya
+# empezó (entrenamiento), se mata el subproceso, se anota en Drive un marcador
+# ``ejecuciones/corte_pendiente_<clave>.json`` con lo que quedó guardado y se
+# corta la sesión (en Colab, *Desconectar y borrar entorno de ejecución*).
+#
+# Segunda ejecución (mismo notebook, misma configuración): como existe el
+# marcador, no se corta; se ejecuta normalmente capturando la salida, se
+# comprueba que la reanudación hizo exactamente lo que faltaba, se emite el
+# veredicto y se borra el marcador.
+
+#: Veredictos que imprime la verificación tras relanzar.
+PRUEBA_SUPERADA = "PRUEBA DE CORTE SUPERADA"
+PRUEBA_FALLIDA = "PRUEBA DE CORTE FALLIDA"
+
+#: Línea de ``buscar.py`` con las evaluaciones hechas en esta ejecución
+#: (aleatoria: «... | nuevas en esta ejecución: K»; MMAS: «Evaluaciones nuevas en
+#: esta ejecución: K (el resto ...)»).
+_PATRON_NUEVAS = re.compile(r"nuevas en esta ejecución: (\d+)", re.IGNORECASE)
+#: Línea de ``entrenar_final.py`` al reanudar: «Reanudando desde la época N/M ...».
+_PATRON_REANUDACION = re.compile(r"Reanudando desde la época (\d+)/")
+#: Línea de progreso que ``entrenamiento_completo`` imprime justo después de
+#: guardar el estado de la época: «época N/M | pérdida ...».
+_PATRON_EPOCA = re.compile(r"^\s*época (\d+)/\d+ \|", re.MULTILINE)
+
+
+class PruebaCorteFallida(ErrorEjecutor):
+    """La reanudación tras el corte no hizo lo esperado."""
+
+
+class CorteSimulado(ErrorEjecutor):
+    """Modo local: se mató el subproceso para simular el corte; hay que relanzar."""
+
+
+@dataclass(frozen=True)
+class ObjetivoCorte:
+    """Qué se vigila en una prueba de corte y cómo se identifica.
+
+    ``archivo`` es el JSON de resultados de la búsqueda (formato de ``CacheJSON``)
+    o la carpeta del modelo del entrenamiento. ``total_esperado`` (solo búsqueda
+    aleatoria) es el número de evaluaciones del fragmento.
+    """
+
+    tarea: str
+    clave: str
+    archivo: Path
+    n: int
+    total_esperado: int | None = None
+    datos: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class ResultadoEjecucion:
+    codigo: int
+    salida: str
+    cortado: bool = False
+
+
+@dataclass
+class ResultadoPruebaCorte:
+    """``fase`` es ``"corte"`` (primera ejecución) o ``"verificacion"`` (al relanzar)."""
+
+    fase: str
+    codigo: int
+    salida: str
+    marcador: dict[str, Any]
+    problemas: list[str] = field(default_factory=list)
+
+    @property
+    def superada(self) -> bool:
+        return self.fase == "verificacion" and not self.problemas
+
+    @property
+    def veredicto(self) -> str:
+        if self.fase == "corte":
+            return "corte realizado: relanza el notebook (Ejecutar todo) para verificar la reanudación"
+        if self.problemas:
+            return f"{PRUEBA_FALLIDA}: " + "; ".join(self.problemas)
+        return PRUEBA_SUPERADA
+
+    def a_registro(self) -> dict[str, Any]:
+        return {"fase": self.fase, "veredicto": self.veredicto, "problemas": self.problemas, "marcador": self.marcador}
+
+
+def _validar_n_corte(n: int) -> int:
+    if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+        raise ErrorEjecutor(f"PRUEBA_CORTE debe ser None o un entero ≥ 1 (es {n!r}).")
+    return n
+
+
+def objetivo_corte_busqueda(
+    rutas: RutasEjecutor,
+    metodo: str,
+    semilla: int,
+    par: str,
+    aptitud: str,
+    n: int,
+    fragmento: int = 1,
+    fragmentos: int = 1,
+    presupuesto_tokens: str = "real",
+    presupuesto: int | None = None,
+) -> ObjetivoCorte:
+    """Objetivo de la prueba de corte de ``buscar.py`` (el mismo JSON en el que escribe ``comando_busqueda``)."""
+    n = _validar_n_corte(n)
+    if metodo == "defecto":
+        raise ErrorEjecutor("La prueba de corte no aplica a METODO = 'defecto' (es una sola evaluación).")
+    presupuesto_tokens = str(presupuesto_tokens).strip().lower()
+    es_piloto = aptitud == "real" and presupuesto_tokens != "real"
+    salida = rutas.resultados_piloto if es_piloto else rutas.resultados
+    if metodo != "aleatoria":
+        fragmento, fragmentos = 1, 1
+    archivo = ruta_resultados(salida, par, aptitud, metodo, semilla, fragmento, fragmentos)
+    total = None
+    if metodo == "aleatoria":
+        total = len(evaluaciones_del_fragmento(presupuesto or PRESUPUESTO_POR_DEFECTO, fragmento, fragmentos))
+        if n >= total:
+            raise ErrorEjecutor(
+                f"PRUEBA_CORTE = {n} no deja evaluaciones por hacer: el fragmento tiene {total}. Usa un valor menor."
+            )
+    sufijo = f"_fragmento{fragmento}de{fragmentos}" if fragmentos > 1 else ""
+    return ObjetivoCorte(
+        tarea="busqueda",
+        clave=f"busqueda_{par}_{aptitud}_{metodo}_semilla{semilla}{sufijo}",
+        archivo=archivo,
+        n=n,
+        total_esperado=total,
+        datos={
+            "metodo": metodo, "par": par, "semilla": semilla, "aptitud": aptitud,
+            "fragmento": fragmento, "fragmentos": fragmentos,
+            "presupuesto_tokens": presupuesto_tokens, "presupuesto": presupuesto, "piloto": es_piloto,
+        },
+    )  # fmt: skip
+
+
+def objetivo_corte_entrenamiento(
+    rutas: RutasEjecutor,
+    par: str,
+    modelo: str,
+    semilla: int,
+    n: int,
+    max_epocas: int | None = None,
+    n_validacion: int | None = None,
+) -> ObjetivoCorte:
+    """Objetivo de la prueba de corte de ``entrenar_final.py entrenar`` (corta durante la época ``n + 1``)."""
+    n = _validar_n_corte(n)
+    if max_epocas is not None and n >= max_epocas:
+        raise ErrorEjecutor(
+            f"PRUEBA_CORTE = {n} debe ser menor que MAX_EPOCAS = {max_epocas}: tras la época del corte "
+            "tiene que quedar al menos otra."
+        )
+    piloto = es_piloto_entrenamiento(max_epocas, n_validacion)
+    return ObjetivoCorte(
+        tarea="entrenamiento",
+        clave=f"entrenamiento_{par}_{modelo}_semilla{semilla}{'_piloto' if piloto else ''}",
+        archivo=salida_entrenamiento(rutas, piloto) / "modelos" / par / modelo,
+        n=n,
+        datos={
+            "modelo": modelo, "par": par, "semilla": semilla,
+            "max_epocas": max_epocas, "n_validacion": n_validacion, "piloto": piloto,
+        },
+    )  # fmt: skip
+
+
+def ruta_marcador_corte(rutas: RutasEjecutor, clave: str) -> Path:
+    return rutas.ejecuciones / f"corte_pendiente_{clave}.json"
+
+
+def leer_marcador_corte(ruta: str | Path) -> dict[str, Any] | None:
+    ruta = Path(ruta)
+    if not ruta.is_file():
+        return None
+    return json.loads(ruta.read_text(encoding="utf-8"))
+
+
+def escribir_marcador_corte(ruta: str | Path, datos: dict[str, Any]) -> None:
+    escribir_json_atomico(Path(ruta), datos)
+
+
+def borrar_marcador_corte(ruta: str | Path) -> None:
+    Path(ruta).unlink(missing_ok=True)
+
+
+def contar_evaluaciones(ruta: str | Path) -> int:
+    """Evaluaciones guardadas en un JSON con el formato de ``CacheJSON`` (0 si no existe)."""
+    ruta = Path(ruta)
+    if not ruta.is_file():
+        return 0
+    return len(json.loads(ruta.read_text(encoding="utf-8")).get("resultados", {}))
+
+
+def ruta_estado_reanudacion(carpeta_modelo: str | Path) -> Path:
+    """``<carpeta del modelo>.reanudacion/estado.pt``, como en ``entrenamiento_completo`` (sin importar torch)."""
+    carpeta = Path(carpeta_modelo)
+    return carpeta.with_name(carpeta.name + ".reanudacion") / "estado.pt"
+
+
+def leer_historial_entrenamiento(carpeta_modelo: str | Path) -> dict[str, Any] | None:
+    """``entrenamiento.json`` del modelo (historial por época), o ``None``."""
+    ruta = Path(carpeta_modelo) / "entrenamiento.json"
+    if not ruta.is_file():
+        return None
+    try:
+        return json.loads(ruta.read_text(encoding="utf-8"))
+    except ValueError:
+        return None
+
+
+def nuevas_en_ejecucion(salida: str) -> int | None:
+    """Evaluaciones nuevas que ``buscar.py`` dice haber hecho en esta ejecución (``None`` si no lo dice)."""
+    coincidencias = _PATRON_NUEVAS.findall(salida)
+    return int(coincidencias[-1]) if coincidencias else None
+
+
+def epoca_reanudada(salida: str) -> int | None:
+    """Época desde la que ``entrenar_final.py`` dice reanudar (``None`` si no reanudó)."""
+    coincidencia = _PATRON_REANUDACION.search(salida)
+    return int(coincidencia.group(1)) if coincidencia else None
+
+
+def ultima_epoca_completa(salida: str) -> int:
+    """Última época cuyo estado ya se guardó, según la salida del entrenamiento (0 si ninguna)."""
+    return max((int(e) for e in _PATRON_EPOCA.findall(salida)), default=0)
+
+
+def condicion_corte(objetivo: ObjetivoCorte, guardadas_al_inicio: int = 0) -> Callable[[str], bool]:
+    """Función ``salida_hasta_ahora -> bool`` que dice cuándo cortar.
+
+    - Búsqueda: el JSON de Drive tiene al menos ``n`` evaluaciones más que al
+      empezar esta ejecución (la caché de MMAS es común a todas las semillas del par).
+    - Entrenamiento: la salida ya anunció la época ``n`` (se imprime justo después
+      de guardar su estado) y el estado de reanudación existe; la época ``n + 1``
+      empieza inmediatamente después.
+    """
+    if objetivo.tarea == "busqueda":
+
+        def hay_suficientes(_salida: str) -> bool:
+            try:
+                return contar_evaluaciones(objetivo.archivo) - guardadas_al_inicio >= objetivo.n
+            except (OSError, ValueError):  # justo se estaba reemplazando: se mira en el siguiente sondeo
+                return False
+
+        return hay_suficientes
+    ruta_estado = ruta_estado_reanudacion(objetivo.archivo)
+    return lambda salida: ultima_epoca_completa(salida) >= objetivo.n and ruta_estado.is_file()
+
+
+def ejecutar_vigilado(
+    comando: list[str],
+    carpeta: str | Path,
+    debe_cortar: Callable[[str], bool] | None = None,
+    intervalo: float = 2.0,
+    mostrar: bool = True,
+    entorno: dict[str, str] | None = None,
+) -> ResultadoEjecucion:
+    """Como ``ejecutar_con_salida``, pero captura la salida y puede matar el proceso.
+
+    ``debe_cortar`` recibe la salida acumulada; se consulta cada vez que llega una
+    línea y, como mucho, cada ``intervalo`` segundos. Si devuelve ``True`` con el
+    proceso aún vivo, se mata (como haría el corte de Colab) y ``cortado`` vale ``True``.
+    ``entorno`` añade variables de entorno al subproceso.
+    """
+    entorno = {**os.environ, **(entorno or {}), "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
+    lineas: list[str] = []
+    # Un hilo lee la salida y la deja en la cola; se imprime desde el hilo principal
+    # (en Colab, lo que imprime otro hilo puede no llegar a la celda).
+    cola: queue.Queue[str | None] = queue.Queue()
+    cortado = False
+
+    def recoger(espera: float | None) -> bool:
+        """Imprime y acumula lo que haya en la cola; ``True`` si el proceso cerró su salida."""
+        pendientes: list[str | None] = []
+        try:
+            pendientes.append(cola.get(timeout=espera) if espera else cola.get_nowait())
+            while True:
+                pendientes.append(cola.get_nowait())
+        except queue.Empty:
+            pass
+        for linea in pendientes:
+            if linea is None:
+                return True
+            lineas.append(linea)
+            if mostrar:
+                print(linea, end="", flush=True)
+        return False
+
+    with subprocess.Popen(
+        comando,
+        cwd=carpeta,
+        env=entorno,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    ) as proceso:
+        assert proceso.stdout is not None
+        flujo = proceso.stdout
+
+        def leer() -> None:
+            for linea in flujo:
+                cola.put(linea)
+            cola.put(None)
+
+        lector = threading.Thread(target=leer, daemon=True)
+        lector.start()
+        while not recoger(intervalo):
+            if debe_cortar is not None and proceso.poll() is None and debe_cortar("".join(lineas)):
+                proceso.kill()
+                proceso.wait()
+                cortado = True
+                break
+        lector.join(timeout=30)
+        recoger(None)
+        codigo = proceso.wait()
+    if cortado and codigo == 0:
+        cortado = False  # terminó por su cuenta justo antes de matarlo
+    return ResultadoEjecucion(codigo=codigo, salida="".join(lineas), cortado=cortado)
+
+
+def estado_al_corte(objetivo: ObjetivoCorte, salida: str) -> dict[str, Any]:
+    """Lo que quedó guardado tras matar el proceso (lo que se anota en el marcador)."""
+    if objetivo.tarea == "busqueda":
+        return {"guardadas_al_corte": contar_evaluaciones(objetivo.archivo)}
+    historial = leer_historial_entrenamiento(objetivo.archivo) or {}
+    return {
+        "epoca_al_corte": ultima_epoca_completa(salida),
+        "epocas_en_historial_al_corte": historial.get("epocas_entrenadas"),
+        "estado_guardado": ruta_estado_reanudacion(objetivo.archivo).is_file(),
+    }
+
+
+def verificar_reanudacion_busqueda(
+    marcador: dict[str, Any],
+    salida: str,
+    codigo: int,
+    guardadas_al_relanzar: int,
+    guardadas_final: int,
+    total_esperado: int | None = None,
+) -> list[str]:
+    """Problemas de la reanudación de una búsqueda (lista vacía: prueba superada).
+
+    Debe hacer exactamente ``total − guardadas_al_corte`` evaluaciones nuevas y
+    terminar con el total, sin perder nada de lo que había en Drive al cortar.
+    """
+    problemas = []
+    al_corte = int(marcador["guardadas_al_corte"])
+    if codigo != 0:
+        problemas.append(f"buscar.py terminó con código {codigo}")
+    if guardadas_al_relanzar != al_corte:
+        problemas.append(
+            f"al relanzar había {guardadas_al_relanzar} evaluaciones en Drive, pero al cortar había {al_corte}"
+        )
+    nuevas = nuevas_en_ejecucion(salida)
+    if nuevas is None:
+        problemas.append("la salida no dice cuántas evaluaciones fueron nuevas en esta ejecución")
+    else:
+        if nuevas < 1:
+            problemas.append("el relanzamiento no hizo ninguna evaluación nueva: el corte no llegó a mitad de la búsqueda")
+        if nuevas != guardadas_final - al_corte:
+            problemas.append(
+                f"evaluaciones nuevas al relanzar: {nuevas}; esperadas {guardadas_final} − {al_corte} = "
+                f"{guardadas_final - al_corte}"
+            )
+        if total_esperado is not None and nuevas != total_esperado - al_corte:
+            problemas.append(
+                f"evaluaciones nuevas al relanzar: {nuevas}; esperadas {total_esperado} − {al_corte} = "
+                f"{total_esperado - al_corte}"
+            )
+    if total_esperado is not None and guardadas_final != total_esperado:
+        problemas.append(f"el JSON terminó con {guardadas_final} evaluaciones; esperadas {total_esperado}")
+    return problemas
+
+
+def verificar_reanudacion_entrenamiento(
+    marcador: dict[str, Any], salida: str, codigo: int, resumen: dict[str, Any] | None
+) -> list[str]:
+    """Problemas de la reanudación de un entrenamiento (lista vacía: prueba superada).
+
+    Debe reanudar desde la época del corte, contar al menos una reanudación y
+    terminar con un historial continuo (épocas 1..final, sin huecos ni duplicados).
+    """
+    problemas = []
+    epoca = int(marcador["epoca_al_corte"])
+    if codigo != 0:
+        problemas.append(f"entrenar_final.py terminó con código {codigo}")
+    reanudada = epoca_reanudada(salida)
+    if reanudada is None:
+        problemas.append("la salida no contiene «Reanudando desde la época»: empezó desde cero")
+    elif reanudada != epoca:
+        problemas.append(f"reanudó desde la época {reanudada}, pero el corte fue tras la época {epoca}")
+    if resumen is None:
+        problemas.append("no hay entrenamiento.json del modelo")
+        return problemas
+    if not resumen.get("motivo_parada"):
+        problemas.append("el entrenamiento no terminó (sin motivo_parada)")
+    if int(resumen.get("reanudaciones") or 0) < 1:
+        problemas.append(f"reanudaciones = {resumen.get('reanudaciones')} (se esperaba ≥ 1)")
+    epocas = [e.get("epoca") for e in resumen.get("historial", [])]
+    if epocas != list(range(1, len(epocas) + 1)):
+        problemas.append(f"historial con huecos o duplicados: épocas {epocas}")
+    if len(epocas) <= epoca:
+        problemas.append(f"el historial tiene {len(epocas)} épocas: no se entrenó ninguna tras el corte")
+    if resumen.get("epocas_entrenadas") != len(epocas):
+        problemas.append(f"epocas_entrenadas = {resumen.get('epocas_entrenadas')}, pero el historial tiene {len(epocas)}")
+    return problemas
+
+
+def entorno_prueba_corte(aptitud: str, retardo: float = 1.0) -> dict[str, str]:
+    """Variables de entorno para la prueba de corte de una búsqueda.
+
+    La aptitud falsa es instantánea: sin retardo la búsqueda terminaría antes de
+    poder cortarla. Con la aptitud real (y en el entrenamiento) no hace falta nada.
+    """
+    return {VARIABLE_RETARDO_FALSA: str(retardo)} if aptitud == "falsa" else {}
+
+
+def cortar_entorno_colab(espera: float = 300.0) -> None:
+    """*Desconectar y borrar entorno de ejecución* desde código (solo en Colab).
+
+    Primero ``drive.flush_and_unmount()``, para que Drive sincronice lo que
+    escribió el subproceso y el marcador; después ``runtime.unassign()``. Si a los
+    ``espera`` segundos la sesión sigue viva, se detiene con un error.
+    """
+    from google.colab import drive, runtime  # type: ignore[import-not-found]
+
+    print("Sincronizando Drive (flush_and_unmount) y cortando el entorno (runtime.unassign)...", flush=True)
+    drive.flush_and_unmount()
+    runtime.unassign()
+    time.sleep(espera)
+    raise ErrorEjecutor(
+        "runtime.unassign() no cortó la sesión. Córtala a mano (Entorno de ejecución → Desconectar y borrar "
+        "entorno de ejecución) y después vuelve a ejecutar todo: el marcador ya está en Drive."
+    )
+
+
+def ejecutar_prueba_corte(
+    comando: list[str],
+    carpeta: str | Path,
+    rutas: RutasEjecutor,
+    objetivo: ObjetivoCorte,
+    cortar: Callable[[], None] | None = None,
+    intervalo: float = 2.0,
+    mostrar: bool = True,
+    entorno: dict[str, str] | None = None,
+) -> ResultadoPruebaCorte:
+    """Lanza ``comando`` como parte de la prueba de corte.
+
+    Sin marcador en Drive (primera ejecución): vigila el subproceso, lo mata en el
+    momento justo, escribe el marcador y llama a ``cortar`` (en Colab,
+    ``cortar_entorno_colab``; ``None`` en modo local, donde matar el subproceso ya
+    es el corte simulado). Lanza ``ErrorEjecutor`` si el proceso termina antes de
+    poder cortarlo.
+
+    Con marcador (al relanzar): ejecuta sin cortar, verifica la reanudación,
+    imprime el veredicto y borra el marcador. No lanza si la verificación falla:
+    el llamante la registra y después se detiene (el notebook lanza ``PruebaCorteFallida``).
+
+    ``entorno`` añade variables de entorno al subproceso (p. ej., ``entorno_prueba_corte``).
+    """
+    ruta_marcador = ruta_marcador_corte(rutas, objetivo.clave)
+    marcador = leer_marcador_corte(ruta_marcador)
+
+    if marcador is not None:
+        print(f"Prueba de corte: hay un corte pendiente ({ruta_marcador.name}); se verifica la reanudación.\n")
+        guardadas_al_relanzar = contar_evaluaciones(objetivo.archivo) if objetivo.tarea == "busqueda" else 0
+        resultado = ejecutar_vigilado(comando, carpeta, None, intervalo, mostrar, entorno)
+        if objetivo.tarea == "busqueda":
+            problemas = verificar_reanudacion_busqueda(
+                marcador,
+                resultado.salida,
+                resultado.codigo,
+                guardadas_al_relanzar,
+                contar_evaluaciones(objetivo.archivo),
+                objetivo.total_esperado,
+            )
+        else:
+            problemas = verificar_reanudacion_entrenamiento(
+                marcador, resultado.salida, resultado.codigo, leer_historial_entrenamiento(objetivo.archivo)
+            )
+        borrar_marcador_corte(ruta_marcador)
+        prueba = ResultadoPruebaCorte("verificacion", resultado.codigo, resultado.salida, marcador, problemas)
+        print(f"\n{prueba.veredicto}")
+        return prueba
+
+    guardadas_al_inicio = contar_evaluaciones(objetivo.archivo) if objetivo.tarea == "busqueda" else 0
+    que = "evaluaciones nuevas guardadas" if objetivo.tarea == "busqueda" else "épocas completas"
+    print(f"Prueba de corte: se cortará con {objetivo.n} {que} y el proceso aún en marcha.\n")
+    resultado = ejecutar_vigilado(
+        comando, carpeta, condicion_corte(objetivo, guardadas_al_inicio), intervalo, mostrar, entorno
+    )
+    if not resultado.cortado:
+        raise ErrorEjecutor(
+            f"Prueba de corte: el proceso terminó (código {resultado.codigo}) antes de llegar al corte. ¿Ya estaba "
+            "hecho? Borra sus resultados en resultados_piloto/ de Drive (o usa otra semilla) o baja PRUEBA_CORTE."
+        )
+    marcador = {
+        "tarea": objetivo.tarea,
+        "clave": objetivo.clave,
+        **objetivo.datos,
+        "prueba_corte": objetivo.n,
+        "archivo": str(objetivo.archivo),
+        "guardadas_al_inicio": guardadas_al_inicio if objetivo.tarea == "busqueda" else None,
+        **estado_al_corte(objetivo, resultado.salida),
+        "total_esperado": objetivo.total_esperado,
+        "hora_corte": time.strftime("%Y-%m-%d %H:%M:%S"),
+    }
+    if objetivo.tarea == "entrenamiento" and not marcador["estado_guardado"]:
+        raise ErrorEjecutor(
+            f"Prueba de corte: tras matar el proceso no existe {ruta_estado_reanudacion(objetivo.archivo)}."
+        )
+    escribir_marcador_corte(ruta_marcador, marcador)
+    hecho = (
+        f"{marcador['guardadas_al_corte']} evaluaciones guardadas"
+        if objetivo.tarea == "busqueda"
+        else f"la época {marcador['epoca_al_corte']} completa"
+    )
+    print(f"\nPrueba de corte: proceso cortado con {hecho}. Marcador: {ruta_marcador}")
+    if cortar is not None:
+        cortar()
+    return ResultadoPruebaCorte("corte", resultado.codigo, resultado.salida, marcador)

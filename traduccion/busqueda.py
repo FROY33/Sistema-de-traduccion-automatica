@@ -65,6 +65,11 @@ CAMPOS_HUELLA_COHERENCIA = ("commit", "md5_tokenizador", "tamano_entrenamiento",
 #: Bibliotecas cuya versión se registra en la huella (si están instaladas).
 BIBLIOTECAS_HUELLA = ("torch", "transformers", "sentencepiece", "sacrebleu", "datasets")
 
+#: Variable de entorno con un retardo (segundos) por evaluación de la aptitud
+#: falsa. Solo para pruebas: la aptitud falsa es instantánea y la prueba de corte
+#: del ejecutor necesita que la búsqueda dure lo bastante para cortarla a mitad.
+VARIABLE_RETARDO_FALSA = "RETARDO_APTITUD_FALSA"
+
 #: Óptimo conocido de la aptitud falsa (pertenece a la rejilla y no coincide
 #: con la configuración por defecto, para que la prueba sea informativa).
 OPTIMO_FALSO: dict[str, Any] = {
@@ -269,6 +274,9 @@ def obtener_funcion_aptitud(
     def evaluar(configuracion: dict[str, Any]) -> dict[str, Any]:
         inicio = time.perf_counter()
         if tipo == "falsa":
+            retardo = float(os.environ.get(VARIABLE_RETARDO_FALSA) or 0)
+            if retardo > 0:
+                time.sleep(retardo)
             datos: dict[str, Any] = {"aptitud": aptitud_falsa(configuracion), "estado": "ok"}
         else:
             datos = dict(_aptitud_real(configuracion, par, semilla))
