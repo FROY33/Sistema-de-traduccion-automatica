@@ -23,7 +23,7 @@ Ver PRD: sección *Plan de trabajo* (noche 1).
 ## Bloqueado por
 
 - Bloqueado por `issues/done/006-ejecutor-en-colab-o-azure.md` (hecho)
-- Bloqueado por `issues/008-corrida-piloto.md`
+- Bloqueado por `issues/done/008-corrida-piloto.md` (hecho: plan completo)
 
 ## Historias de usuario cubiertas
 
