@@ -62,3 +62,25 @@ Todo va a `resultados_piloto/` (si ya hay un `resultados_piloto/modelos/en-el/de
 Con `PRUEBA_CORTE = 1` (notebook de `main`, Tesla T4), `TAREA = "entrenamiento"`, `PAR = "en-el"`, `MODELO_A_ENTRENAR = "defecto"`, semilla 0, `MAX_EPOCAS = 2`, `N_VALIDACION = 200`, en `resultados_piloto/`. El notebook cortó la sesión él mismo al terminar la época 1 (chrF de validación 39.84). Al reconectar y *Ejecutar todas* sin cambios: `Prueba de corte: hay un corte pendiente`, `Reanudando desde la época 1/2 (mejor chrF de validación hasta ahora: 39.84, en la época 1)`, época 2/2 con pérdida 3.071 y chrF de validación **54.42** (mejor, guardado), 274 s; `Reanudado 1 vez/veces tras un corte`, parada por `tope_epocas`, tiempo total 10.4 min y **`PRUEBA DE CORTE SUPERADA`**. Registro en `ejecuciones/20261201-062105_entrenamiento_defecto_en-el.json`. Esto también sirve como prueba de humo de `TAREA = "entrenamiento"` en la T4.
 
 **Aviso de memoria:** al reanudar apareció `CUDACachingAllocator ... memory allocation failed with OOM ... trying to allocate 522190848 bytes (free: 343736320, total: 15637086208)`. Fue solo un aviso: el asignador liberó su caché, reintentó y la época terminó sin error. Pero indica que la configuración por defecto ya llena casi los 15 GB de la T4. Si la mejor de MMAS es más grande (más `d_model`, capas o `multiplicador_ffn`), puede dar una falta de memoria real en el entrenamiento de 6 épocas. Hay que revisar su tamaño antes de lanzarla y vigilar la primera época.
+
+## Ajustes antes de correr (P2, 2026-12-01)
+
+Tres cambios en el código del 009, encontrados al preparar este issue:
+
+1. **Tope de parámetros en griego: 45 M.** La mejor de MMAS de latín (`d_model` 512, 4 + 5 capas, FFN ×4) tiene 37.7 M parámetros con el vocabulario de latín (8 000), pero **41.8 M** con el de griego (16 000), por encima del tope de 40 M de la búsqueda: se habría rechazado al arrancar. El tope existe para acotar la búsqueda en la 4060; para transferir la configuración *sin cambios* se usa `ejecutor.TOPE_PARAMETROS_GRIEGO = 45 M` solo en griego (`entrenar_final.py --tope-parametros`). Un modelo de 42 M cabe de sobra en la T4 (15 GB). La configuración por defecto tiene 30.3 M. *Para el artículo:* mencionar que la configuración transferida supera el tope de la búsqueda por el vocabulario griego.
+2. **Prueba de griego: muestra fija de 10 000 pares.** La prueba filtrada tiene ≈137 000 pares (14 veces la de latín, 9 812); traducirla con haz 5 tardaría horas por modelo en la T4 y la evaluación no se puede reanudar si Colab corta. Se usa una muestra fija de 10 000 pares (semilla 0, la misma para ambos modelos; `TAMANO_PRUEBA` en `traduccion/entrenamiento_completo.py`, `--n-prueba 0` para la completa). Los registros anotan `tamano_prueba`, `tamano_prueba_completa` y `md5_indices_prueba`. *Para el artículo:* declararlo en la sección de evaluación.
+3. **Memoria al reanudar.** El estado de reanudación se cargaba en la GPU y se quedaba ocupando ≈3 veces el modelo durante el resto del entrenamiento; es la causa probable del aviso `CUDACachingAllocator ... OOM` de la prueba de corte. Ahora se carga en CPU y se libera tras restaurarlo.
+
+Probado en `tests/` (199 pruebas). Requiere un `COMMIT` que incluya este cambio.
+
+## Cómo se ejecuta (P2, en lugar de P3)
+
+Notebook de `main` en Colab (GPU T4), con el `COMMIT` del commit de estos ajustes. Tres ejecuciones, en este orden, cada una con *Ejecutar todas*; solo cambian `TAREA` y `MODELO_A_ENTRENAR`:
+
+| Paso | `TAREA` | `MODELO_A_ENTRENAR` | Duración estimada |
+|---|---|---|---|
+| 1 | `"entrenamiento"` | `"defecto"` | ≈40–50 min (6 épocas como máximo) |
+| 2 | `"entrenamiento"` | `"mmas"` | ≈1 h (modelo más grande) |
+| 3 | `"evaluacion"` | (no se usa) | ≈20–30 min (2 modelos × 10 000 pares con haz 5) |
+
+Resto de la configuración: `PAR = "en-el"`, `SEMILLA = 0`, `MAX_EPOCAS = None`, `N_VALIDACION = None`, `PRUEBA_CORTE = None`. El MMAS transferido toma su configuración de `resultados/en-la/real/cache_aptitud.json` (noche 1). Si Colab corta durante un entrenamiento, *Ejecutar todas* sin cambios lo reanuda desde la última época completa; si ya terminó, no se repite. La evaluación escribe `resultados/prueba/` en Drive.

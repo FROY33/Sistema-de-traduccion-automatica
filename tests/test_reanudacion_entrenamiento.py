@@ -166,3 +166,16 @@ def test_entrenar_final_acepta_desde_cero(artefactos, tmp_path, capsys):  # noqa
     assert "ya había terminado" in capsys.readouterr().out
     assert entrenar_final.main(["entrenar", "--nombre", "mmas", "--desde-cero", *comunes, *hiper]) == 0
     assert "ya había terminado" not in capsys.readouterr().out
+
+
+def test_el_estado_de_reanudacion_se_carga_en_cpu(artefactos, tmp_path, monkeypatch):  # noqa: F811
+    """Cargado en la GPU, ocuparía ≈3 veces el modelo durante todo el entrenamiento (aviso de OOM en la T4)."""
+    _cortar_en_la_validacion(monkeypatch, 2)
+    with pytest.raises(Corte):
+        _entrenar(artefactos, tmp_path)
+    carpeta = entrenamiento_completo.carpeta_modelo(tmp_path, "en-la", "mmas")
+    estado = entrenamiento_completo._cargar_estado(
+        entrenamiento_completo.carpeta_reanudacion(carpeta) / "estado.pt", torch.device("cuda")
+    )
+    tensores = [v for v in estado["modelo"].values() if isinstance(v, torch.Tensor)]
+    assert tensores and all(v.device.type == "cpu" for v in tensores)

@@ -72,6 +72,12 @@ def analizar_argumentos(argumentos: list[str] | None = None) -> argparse.Namespa
         help="Descarta el estado de reanudación y el entrenamiento previo de este finalista y empieza de nuevo.",
     )
     entrenar.add_argument("--paciencia", type=int, default=None, help="Épocas sin mejora de chrF antes de parar (por defecto, 3).")
+    entrenar.add_argument(
+        "--tope-parametros",
+        type=int,
+        default=None,
+        help="Tope de parámetros del modelo (por defecto, el de la búsqueda: 40 M). En griego, la transferencia de MMAS lo supera por el vocabulario de 16 000.",
+    )
     entrenar.add_argument("--max-epocas", type=int, default=None, help="Tope de épocas (por defecto, 20 en latín y 6 en griego).")
     entrenar.add_argument(
         "--n-validacion",
@@ -88,6 +94,12 @@ def analizar_argumentos(argumentos: list[str] | None = None) -> argparse.Namespa
     evaluar.add_argument("--ter", action="store_true", help="Calcular también TER.")
     evaluar.add_argument("--remuestreos", type=int, default=evaluacion.REMUESTREOS_BOOTSTRAP, help="Remuestreos del bootstrap.")
     evaluar.add_argument("--haz", type=int, default=evaluacion.TAMANO_HAZ, help="Tamaño del haz (por defecto, 5).")
+    evaluar.add_argument(
+        "--n-prueba",
+        type=int,
+        default=None,
+        help="Pares de prueba (muestra fija). Por defecto: todos en latín, 10000 en griego; 0 = prueba completa.",
+    )
     return analizador.parse_args(argumentos)
 
 
@@ -147,6 +159,8 @@ def ejecutar_entrenar(args: argparse.Namespace) -> int:
         opciones["tamano_validacion"] = args.n_validacion
     if args.desde_cero:
         opciones["desde_cero"] = True
+    if args.tope_parametros is not None:
+        opciones["tope_parametros"] = args.tope_parametros
 
     print(f"Par: {args.par} | finalista: {args.nombre} | semilla: {args.semilla}")
     print(f"Configuración: {configuracion}")
@@ -176,6 +190,9 @@ def ejecutar_evaluar(args: argparse.Namespace) -> int:
         print(f"Error: no hay modelos entrenados en {Path(args.salida) / 'modelos' / args.par}", file=sys.stderr)
         return 2
     print(f"Par: {args.par} | modelos: {', '.join(carpetas)} | haz: {args.haz}")
+    opciones_prueba = {}
+    if args.n_prueba is not None:
+        opciones_prueba["tamano_prueba"] = None if args.n_prueba <= 0 else args.n_prueba
     registros = entrenamiento_completo.evaluar_en_prueba(
         args.par,
         carpetas,
@@ -183,6 +200,7 @@ def ejecutar_evaluar(args: argparse.Namespace) -> int:
         incluir_ter=args.ter,
         n_remuestreos=args.remuestreos,
         progreso=print,
+        **opciones_prueba,
         **_rutas(args),
     )
     print()

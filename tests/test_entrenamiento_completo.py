@@ -264,3 +264,42 @@ def test_entrenar_final_errores_claros(tmp_path, capsys):
     assert "--desde" in capsys.readouterr().err
     assert entrenar_final.main(["evaluar", "--salida", str(tmp_path)]) == 2
     assert "no hay modelos" in capsys.readouterr().err
+
+
+def test_evaluacion_con_muestra_fija_de_prueba(artefactos, finalistas, tmp_path):  # noqa: F811
+    salida, _ = finalistas
+    carpetas = {n: entrenamiento_completo.carpeta_modelo(salida, "en-la", n) for n in ("defecto", "mmas")}
+    comun = dict(salida=tmp_path, carpeta_artefactos=artefactos, dispositivo="cpu", tokens_por_lote=LOTE_PRUEBA, n_remuestreos=20)
+    completa = entrenamiento_completo.evaluar_en_prueba("en-la", carpetas, **comun)
+    n_total = completa[0]["tamano_prueba"]
+    assert completa[0]["tamano_prueba_completa"] == n_total  # latín: prueba completa por defecto
+
+    muestra = entrenamiento_completo.evaluar_en_prueba("en-la", carpetas, tamano_prueba=5, **comun)
+    assert all(r["tamano_prueba"] == 5 and r["tamano_prueba_completa"] == n_total for r in muestra)
+    otra = entrenamiento_completo.evaluar_en_prueba("en-la", carpetas, tamano_prueba=5, **comun)
+    assert muestra[0]["md5_indices_prueba"] == otra[0]["md5_indices_prueba"]  # la misma muestra siempre
+    assert muestra[0]["md5_indices_prueba"] != completa[0]["md5_indices_prueba"]
+    hipotesis = (tmp_path / "prueba" / "hipotesis" / "en-la_mmas.txt").read_text(encoding="utf-8").splitlines()
+    assert len(hipotesis) == 5
+    assert entrenamiento_completo.TAMANO_PRUEBA == {"en-la": None, "en-el": 10000}
+
+
+def test_entrenar_final_evaluar_con_n_prueba(artefactos, finalistas, tmp_path, capsys):  # noqa: F811
+    import shutil
+
+    salida, _ = finalistas
+    shutil.copytree(salida / "modelos", tmp_path / "modelos")
+    comunes = ["--par", "en-la", "--salida", str(tmp_path), "--artefactos", str(artefactos), "--dispositivo", "cpu",
+               "--tokens-por-lote", str(LOTE_PRUEBA), "--remuestreos", "20"]  # fmt: skip
+    assert entrenar_final.main(["evaluar", "--n-prueba", "4", *comunes]) == 0
+    assert "Prueba: 4 de" in capsys.readouterr().out
+    registros = json.loads((tmp_path / "prueba" / "resultados_prueba.json").read_text(encoding="utf-8"))["resultados"]
+    assert all(r["tamano_prueba"] == 4 for r in registros)
+
+
+def test_entrenar_final_acepta_tope_de_parametros(artefactos, tmp_path, capsys):  # noqa: F811
+    comunes = ["--par", "en-la", "--salida", str(tmp_path), "--artefactos", str(artefactos), "--dispositivo", "cpu",
+               "--tokens-por-lote", str(LOTE_PRUEBA), "--max-epocas", "1"]  # fmt: skip
+    hiper = [f"--{clave}={valor}" for clave, valor in CONFIGURACION_PEQUENA.items()]
+    assert entrenar_final.main(["entrenar", "--nombre", "mmas", "--tope-parametros", "1000", *comunes, *hiper]) == 2
+    assert "parámetros" in capsys.readouterr().err.lower()

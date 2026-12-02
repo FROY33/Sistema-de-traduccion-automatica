@@ -193,3 +193,18 @@ def test_entrenamiento_y_evaluacion_desde_el_ejecutor(artefactos, rutas):  # noq
     assert ejecutor.ejecutar_con_salida(evaluar, RAIZ) == 0
     prueba = json.loads((rutas.resultados_piloto / "prueba" / "resultados_prueba.json").read_text(encoding="utf-8"))
     assert [r["configuracion"] for r in prueba["resultados"]] == ["mmas"]
+
+
+def test_en_griego_se_sube_el_tope_para_transferir_mmas_sin_cambios(rutas):
+    from traduccion import modelo
+
+    mmas_latin = {"d_model": 512, "heads": 8, "capas_codificador": 4, "capas_decodificador": 5, "multiplicador_ffn": 4,
+                  "dropout": 0.3, "tasa_aprendizaje": 0.0005, "calentamiento": 500, "suavizado_etiquetas": 0.1}  # fmt: skip
+    assert modelo.contar_parametros(mmas_latin, 8000) <= modelo.TOPE_PARAMETROS  # cabía en la búsqueda (latín)
+    griego = modelo.contar_parametros(mmas_latin, 16000)
+    assert modelo.TOPE_PARAMETROS < griego <= ejecutor.TOPE_PARAMETROS_GRIEGO  # en griego hace falta el tope alto
+
+    _escribir_busqueda(rutas, "cache_aptitud.json", mmas_latin)
+    comando = ejecutor.comando_entrenamiento("/repo", rutas, "en-el", "mmas")
+    assert comando[comando.index("--tope-parametros") + 1] == str(ejecutor.TOPE_PARAMETROS_GRIEGO)
+    assert "--tope-parametros" not in ejecutor.comando_entrenamiento("/repo", rutas, "en-la", "mmas")

@@ -55,6 +55,13 @@ ARTEFACTOS_POR_PAR: dict[str, dict[str, str]] = {
 #: (y con él ``datasets``) antes de instalar las dependencias en Colab.
 CARPETA_SUBMUESTRA_GRIEGO = "datos/en_el_300k"
 
+#: Tope de parámetros para entrenar finalistas en griego (issue 012). El de la
+#: búsqueda (40 M, ``modelo.TOPE_PARAMETROS``) limita qué configuraciones prueba
+#: MMAS en latín; en griego el vocabulario de 16 000 piezas (frente a 8 000) agranda
+#: los embeddings y la mejor de MMAS transferida sin cambios pasa a ≈41.8 M. Cabe
+#: de sobra en la T4 (15 GB); se sube el tope solo para no alterar la configuración.
+TOPE_PARAMETROS_GRIEGO = 45_000_000
+
 #: Tareas que lanza el notebook.
 TAREAS = ("busqueda", "entrenamiento", "evaluacion")
 
@@ -476,6 +483,8 @@ def comando_entrenamiento(
         comando += ["--max-epocas", str(max_epocas)]
     if n_validacion is not None:
         comando += ["--n-validacion", str(n_validacion)]
+    if par == "en-el":
+        comando += ["--tope-parametros", str(TOPE_PARAMETROS_GRIEGO)]
     return comando
 
 

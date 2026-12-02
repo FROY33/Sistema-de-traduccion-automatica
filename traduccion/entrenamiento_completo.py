@@ -63,6 +63,16 @@ MAX_EPOCAS = {"en-la": 20, "en-el": 6}
 #: Pares de validación usados para la parada temprana. ``None`` = validación completa.
 TAMANO_VALIDACION_COMPLETA: dict[str, int | None] = {"en-la": None, "en-el": 5000}
 
+#: Pares de prueba con que se evalúa cada par. ``None`` = prueba completa. En griego
+#: la prueba filtrada tiene ≈137 000 pares (14 veces la de latín): traducirla con
+#: haz 5 tardaría horas por modelo en una T4 y no se puede reanudar si Colab corta,
+#: así que se usa una muestra fija de 10 000 pares, del orden de la prueba de latín
+#: (9 812). La misma muestra para todos los modelos del par, elegida con semilla.
+TAMANO_PRUEBA: dict[str, int | None] = {"en-la": None, "en-el": 10000}
+
+#: Semilla de la muestra fija de prueba (independiente de la de validación).
+SEMILLA_MUESTRA_PRUEBA = 0
+
 #: Nombre de la partición de prueba en los datos tokenizados del notebook.
 _PARTICION_PRUEBA = "test"
 
@@ -292,7 +302,10 @@ def _guardar_estado(ruta: Path, estado: Mapping[str, Any]) -> None:
 def _cargar_estado(ruta: Path, dispositivo: torch.device) -> dict[str, Any] | None:
     if not ruta.is_file():
         return None
-    return torch.load(ruta, map_location=dispositivo, weights_only=False)
+    # En CPU: si se cargara en la GPU, el estado (pesos + dos momentos de Adam, ≈3
+    # veces el modelo) quedaría ocupando memoria durante todo el entrenamiento.
+    # ``load_state_dict`` copia cada tensor al dispositivo de su parámetro.
+    return torch.load(ruta, map_location="cpu", weights_only=False)
 
 
 def _identidad(resumen: Mapping[str, Any]) -> dict[str, Any]:
@@ -475,6 +488,8 @@ def entrenar_completo(
         tiempo_previo = float(estado.get("tiempo", 0.0))
         resumen["historial"] = list(estado["historial"])
         resumen["reanudaciones"] = int(estado.get("reanudaciones", 0)) + 1
+        estado = None  # libera la copia en CPU
+        _liberar_memoria(dispositivo)
         resumen.update(
             mejor_epoca=parada.mejor_evaluacion,
             mejor_chrf_validacion=parada.mejor,
@@ -616,6 +631,7 @@ def evaluar_en_prueba(
     penalizacion_longitud: float = evaluacion.PENALIZACION_LONGITUD,
     incluir_ter: bool = False,
     n_remuestreos: int = evaluacion.REMUESTREOS_BOOTSTRAP,
+    tamano_prueba: int | None | str = "por_defecto",
     tokens_por_lote: int = modulo_entrenamiento.TOKENS_POR_LOTE,
     dispositivo: str | torch.device | None = None,
     fp16: bool | None = None,
@@ -630,6 +646,10 @@ def evaluar_en_prueba(
     Escribe ``prueba/resultados_prueba.json`` (fusionando con lo que ya hubiera de
     otros pares), ``prueba/ejemplos_<par>.json`` y la traducción completa de cada
     modelo en ``prueba/hipotesis/``. Devuelve los registros escritos.
+
+    ``tamano_prueba`` (por defecto ``TAMANO_PRUEBA[par]``) limita la evaluación a
+    una muestra fija de la prueba, la misma para todos los modelos; ``None`` usa la
+    prueba completa. Los registros anotan el tamaño y el MD5 de los índices.
     """
     if par not in busqueda.PARES:
         raise ValueError(f"Par desconocido: {par!r}. Opciones: {busqueda.PARES}")
@@ -644,7 +664,24 @@ def evaluar_en_prueba(
     sp = _cargar_tokenizador_verificado(rutas.tokenizador)
     md5_tokenizador = busqueda.md5_archivo(rutas.tokenizador)
 
-    prueba = modulo_datos.cargar_particion(rutas.datos, _PARTICION_PRUEBA)
+    prueba_completa = modulo_datos.cargar_particion(rutas.datos, _PARTICION_PRUEBA)
+    if tamano_prueba == "por_defecto":
+        tamano_prueba = TAMANO_PRUEBA[par]
+    if tamano_prueba is None or int(tamano_prueba) >= len(prueba_completa):
+        prueba = prueba_completa
+        indices_prueba = list(range(len(prueba_completa)))
+    else:
+        indices_prueba = modulo_datos.indices_muestra(len(prueba_completa), int(tamano_prueba), SEMILLA_MUESTRA_PRUEBA)
+        prueba = modulo_datos.Particion(
+            [prueba_completa.input_ids[i] for i in indices_prueba],
+            [prueba_completa.labels[i] for i in indices_prueba],
+            [prueba_completa.referencias[i] for i in indices_prueba] if prueba_completa.referencias is not None else None,
+        )
+    if progreso is not None:
+        progreso(
+            f"  Prueba: {len(prueba)} de {len(prueba_completa)} pares"
+            + ("" if len(prueba) == len(prueba_completa) else f" (muestra fija, semilla {SEMILLA_MUESTRA_PRUEBA})")
+        )
     referencias = referencias_de(prueba, sp)
     fuentes = fuentes_de(prueba, sp)
 
@@ -686,6 +723,8 @@ def evaluar_en_prueba(
                 "chrf_validacion": meta.get("chrf_validacion"),
                 "parametros": meta.get("parametros"),
                 "tamano_prueba": len(prueba),
+                "tamano_prueba_completa": len(prueba_completa),
+                "md5_indices_prueba": modulo_entrenamiento.md5_indices(indices_prueba),
                 "decodificacion": decodificacion,
                 "n_remuestreos": n_remuestreos,
                 "huella": meta.get("huella"),
