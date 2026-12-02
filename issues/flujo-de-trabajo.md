@@ -4,11 +4,11 @@ Estado al 2026-11-30:
 
 - **Hechos:** 001, 002, 003, 004, 005, 006, 007, 008 y 009 (en `issues/done/`).
 - **013:** 4 de 5 criterios cumplidos.
-- **Siguiente en la ruta crítica:** la noche 1 (010). De ella dependen 011, 012, 014 y 015.
+- **Noche 1 (010): hecha** el 2026-12-01 (`issues/done/010-noche-1-busquedas.md`). Siguiente en la ruta crítica: 011 (P1) y 012 (P3), de los que dependen 014 y 015.
 
 ## Commits a usar
 
-- **Noche 1 (010):** `8b96ca9a595a6bdda16d3d5acda06da29dae3317` (antes `3d189af`; cambiado el 2026-12-01, mismo código de búsqueda). P1 hace `git checkout --detach` a ese commit; las cuentas de Colab usan el notebook de `main` tal cual, cambiando solo `FRAGMENTO`. Guía: `issues/instrucciones-noche-1-010.md`.
+- **Noche 1 (010, hecha):** MMAS y defecto con `3d189af`; búsqueda aleatoria con `8b96ca9` (mismo código de búsqueda). Resultados en `issues/done/010-noche-1-busquedas.md`.
 - **Finalistas (011 y 012) desde Colab:** el notebook de `main` con ese mismo `COMMIT` o uno posterior. Incluye el entrenamiento completo, su reanudación tras un corte y la prueba de corte automática.
 
 ## P1: dueño de la GPU (ruta crítica)
@@ -18,7 +18,7 @@ Todo lo de P1 está en la ruta crítica o necesita la 4060, así que no conviene
 1. ~~**[001](done/001-regenerar-artefactos-y-entorno.md):** Regenerar artefactos, entorno con CUDA y subida a Drive.~~ Hecho.
 2. ~~**[003](done/003-tracer-bullet-evaluacion-extremo-a-extremo.md):** Tracer bullet de extremo a extremo.~~ Hecho: 126 s por evaluación con el presupuesto real en la 4060.
 3. ~~**[008](done/008-corrida-piloto.md):** Corrida piloto.~~ Hecho: 40 × T_medio ≈ 1 h 44 min; decisión: plan completo, sin cambios en ρ, razón τ ni presupuesto.
-4. **[010](010-noche-1-busquedas.md):** Noche 1. MMAS (8 × 5) y la línea base en la 4060 mientras la búsqueda aleatoria corre en Colab (ver P2 a P4).
+4. ~~**[010](done/010-noche-1-busquedas.md):**~~ Hecho. Noche 1. MMAS (8 × 5) y la línea base en la 4060 mientras la búsqueda aleatoria corre en Colab (ver P2 a P4).
 5. **[011](011-finalistas-de-latin.md):** Reevaluar en la 4060 los 3 mejores aleatorios y entrenar a convergencia los finalistas de latín (por defecto, mejor aleatoria y mejor MMAS).
 6. **[015](015-extendido-modelo-bidireccional-latin.md):** Objetivo extendido: modelo bidireccional de latín, solo si sobra tiempo.
 
@@ -57,4 +57,4 @@ Todo lo de P1 está en la ruta crítica o necesita la 4060, así que no conviene
 | Día 2 | 011 | Fusión + apoyo en 011 | 012 | 014: resultados según lleguen |
 | Día 2.5 | 015 (opcional) | Revisión final | Revisión final | Cierre de 014 |
 
-**Lo más urgente:** lanzar la noche 1 (010) con el commit `8b96ca9`.
+**Lo más urgente:** el issue 011 (P1): reevaluar en la 4060 los 3 mejores aleatorios, entrenar los 3 finalistas de latín y evaluarlos en prueba. En paralelo, el 012 (P3) en Colab.

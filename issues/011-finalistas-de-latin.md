@@ -24,7 +24,7 @@ Ver PRD: sección *Evaluación final*.
 ## Bloqueado por
 
 - Bloqueado por `issues/done/009-entrenamiento-completo-y-evaluacion-final.md` (hecho)
-- Bloqueado por `issues/010-noche-1-busquedas.md`
+- Bloqueado por `issues/done/010-noche-1-busquedas.md` (hecho)
 
 ## Historias de usuario cubiertas
 
