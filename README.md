@@ -381,3 +381,16 @@ python entrenar_final.py evaluar --par en-la --salida resultados_piloto
 - **Salidas**: `resultados/modelos/<par>/<nombre>/` (modelo, `metadatos.json`, `entrenamiento.json` con el historial por época) y `resultados/prueba/` (`resultados_prueba.json`, `ejemplos_<par>.json` e `hipotesis/<par>_<nombre>.txt`), el formato que lee `notebooks/resultados.ipynb`.
 - **Griego** (issue 012): añadir `--datos artefactos/datos/en_el_300k`; la mejor de MMAS se transfiere con `--desde` apuntando al JSON de latín.
 - Si el entrenamiento se interrumpe (Colab, apagón), relanzar el mismo comando lo **reanuda desde la última época completa**: el estado (pesos, optimizador, calendario, parada temprana, generadores aleatorios) se guarda tras cada época en `modelos/<par>/<nombre>.reanudacion/` y se borra al terminar. Si ya había terminado, no se repite; `--desde-cero` lo rehace.
+
+## 16. Prototipo: traducción español → latín / griego
+
+Interfaz web (Gradio) para probar los finalistas con un texto propio. El texto en español se traduce primero al inglés con un modelo preentrenado (`Helsinki-NLP/opus-mt-es-en`, traducción pivote) y ese inglés se pasa a cada finalista: los 3 de latín (por defecto, búsqueda aleatoria y MMAS) y los 2 de griego moderno (por defecto y MMAS transferida), con búsqueda en haz de tamaño 5 como en la evaluación final. La entrada se prepara igual que en el entrenamiento (`datos.normalizar_texto` y `[bos] + piezas + [eos]`); una prueba lo comprueba.
+
+- **En Colab** (recomendado; los modelos están en Drive): abrir `notebooks/prototipo_colab.ipynb`, *Ejecutar todas* y abrir el enlace `https://….gradio.live` que imprime la última celda.
+- **En local** (con los modelos descargados): `pip install gradio` y
+  ```bash
+  python prototipo.py --modelos resultados/modelos --artefactos artefactos
+  ```
+  (`--dispositivo cpu` sin GPU; `--compartir` para un enlace público; `--pares en-la` para cargar solo latín).
+
+Lógica en `traduccion/prototipo.py` (clase `Traductor`), interfaz en `prototipo.py`, pruebas en `tests/test_prototipo.py`. Cada línea del texto se traduce como una oración aparte (los modelos se entrenaron con oraciones sueltas); máximo 2 000 caracteres.
