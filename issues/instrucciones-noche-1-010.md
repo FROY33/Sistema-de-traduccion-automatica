@@ -274,10 +274,10 @@ Avisa al grupo cuando termines.
 
    | Dato | Valor |
    |---|---|
-   | Commit de la noche | `8b96ca9a595a6bdda16d3d5acda06da29dae3317` |
-   | MMAS: evaluaciones nuevas / tiempo total / estados distintos de `ok` | |
-   | MMAS: mejor aptitud y configuración | |
-   | Defecto: aptitud | |
+   | Commit de la noche | `3d189afa298b20062a8ead9003fe2121dd8154b9` |
+   | MMAS: evaluaciones nuevas / tiempo total / estados distintos de `ok` | 40 / 1h 40 min / 0 |
+   | MMAS: mejor aptitud y configuración | Mejor configuración (0.1953): {'d_model': 512, 'heads': 8, 'capas_codificador': 4, 'capas_decodificador': 5, 'multiplicador_ffn': 4, 'dropout': 0.3, 'tasa_aprendizaje': 0.0005, 'calentamiento': 500, 'suavizado_etiquetas': 0.1} |
+   | Defecto: aptitud | (0.1173) |
    | Fragmento 1 (P2): evaluaciones / GPU / tiempo | |
    | Fragmento 2 (P3): evaluaciones / GPU / tiempo | |
    | Fragmento 3 (P4): evaluaciones / GPU / tiempo | |
