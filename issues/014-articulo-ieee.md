@@ -8,7 +8,7 @@
 
 ## Qué construir
 
-Terminar el artículo en formato IEEE escrito en español. El esqueleto ya existe con introducción, trabajo relacionado, datos, modelo, MMAS, configuración experimental y limitaciones redactados. Falta: completar autores y afiliación, recalcular la tabla de fertilidad con los tokenizadores reentrenados, fijar el valor de `a` y las versiones de bibliotecas, insertar figuras y tablas de `issues/013-notebook-de-resultados.md`, redactar resultados, análisis cualitativo, discusión, conclusiones y resumen con los números finales, revisar las referencias escritas de memoria, y eliminar todas las marcas de pendiente.
+Terminar el artículo en formato IEEE escrito en español. El esqueleto ya existe con introducción, trabajo relacionado, datos, modelo, MMAS, configuración experimental y limitaciones redactados. Falta: completar autores y afiliación, recalcular la tabla de fertilidad con los tokenizadores reentrenados, fijar el valor de `a` y las versiones de bibliotecas, insertar figuras y tablas de `issues/done/013-notebook-de-resultados.md`, redactar resultados, análisis cualitativo, discusión, conclusiones y resumen con los números finales, revisar las referencias escritas de memoria, y eliminar todas las marcas de pendiente.
 
 Las secciones de método pueden pulirse desde el día 1; las de resultados dependen de las corridas.
 
@@ -28,7 +28,7 @@ Ver PRD: sección *Artículo IEEE en LaTeX*.
 
 - Bloqueado por `issues/011-finalistas-de-latin.md`
 - Bloqueado por `issues/done/012-modelos-de-griego.md`
-- Bloqueado por `issues/013-notebook-de-resultados.md`
+- Bloqueado por `issues/done/013-notebook-de-resultados.md`
 
 ## Historias de usuario cubiertas
 

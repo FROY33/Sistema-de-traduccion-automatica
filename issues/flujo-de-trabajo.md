@@ -3,7 +3,7 @@
 Estado al 2026-11-30:
 
 - **Hechos:** 001, 002, 003, 004, 005, 006, 007, 008 y 009 (en `issues/done/`).
-- **013:** 4 de 5 criterios cumplidos.
+- **013: hecho** el 2026-12-01 por P2 (el artículo compila con las figuras y tablas generadas).
 - **Noche 1 (010): hecha** el 2026-12-01 (`issues/done/010-noche-1-busquedas.md`). **012 (griego): hecho** el 2026-12-01 por P2 (`issues/done/012-modelos-de-griego.md`). Siguiente en la ruta crítica: 011 (P1), del que dependen 014 y 015.
 
 ## Commits a usar
@@ -37,7 +37,7 @@ Todo lo de P1 está en la ruta crítica o necesita la 4060, así que no conviene
 
 ## P4: resultados y artículo
 
-1. **[013](013-notebook-de-resultados.md):** Solo falta verificar que el artículo compila con las figuras generadas. Puede hacerse ya en Overleaf con las salidas de la aptitud falsa.
+1. ~~**[013](done/013-notebook-de-resultados.md):**~~ Hecho por P2 (2026-12-01). Falta regenerar figuras y tablas con los resultados reales (parte del 014).
 2. **[014](014-articulo-ieee.md):** Las secciones de método ya están escritas. Pendiente:
    - Revisar las páginas de las referencias escritas de memoria.
    - Recalcular la tabla de fertilidad (001 ya está hecho).

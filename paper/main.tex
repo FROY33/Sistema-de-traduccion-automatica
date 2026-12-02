@@ -34,6 +34,10 @@
   \IfFileExists{#1}{\includegraphics[width=#2]{#1}}{%
     \fbox{\parbox[c][3.5cm][c]{0.9#2}{\centering\pendiente{figura \texttt{\detokenize{#1}}}}}}}
 
+% Incluye la tabla generada por notebooks/resultados.ipynb (un fragmento
+% tabular) si existe; si no, usa la tabla escrita a mano del segundo argumento.
+\newcommand{\tablaopcional}[2]{\IfFileExists{#1}{\input{#1}}{#2}}
+
 \floatname{algorithm}{Algoritmo}
 \renewcommand{\algorithmicrequire}{\textbf{Entrada:}}
 \renewcommand{\algorithmicensure}{\textbf{Salida:}}
@@ -273,7 +277,8 @@ divisible entre cada número de cabezas.
 \centering
 \caption{Espacio de búsqueda discretizado}
 \label{tab:espacio}
-\begin{tabular}{ll}
+\small
+\begin{tabular}{@{}ll@{}}
 \toprule
 Hiperparámetro & Valores \\
 \midrule
@@ -281,9 +286,9 @@ Dimensión del modelo $d_\text{model}$ & 256, 384, 512 \\
 Cabezas de atención & 4, 8 \\
 Capas del codificador & 2, 3, 4, 5, 6 \\
 Capas del decodificador & 2, 3, 4, 5, 6 \\
-Multiplicador de la red \emph{feed-forward} & 2, 4 \\
+Multiplicador \emph{feed-forward} & 2, 4 \\
 \emph{Dropout} & 0.0, 0.1, 0.2, 0.3 \\
-Tasa de aprendizaje & $10^{-4}$, $2{\cdot}10^{-4}$, $3{\cdot}10^{-4}$, $5{\cdot}10^{-4}$, $10^{-3}$ \\
+Tasa de aprendizaje & $\{1, 2, 3, 5\}{\cdot}10^{-4}$, $10^{-3}$ \\
 Pasos de calentamiento & 500, 1\,000, 2\,000, 4\,000 \\
 Suavizado de etiquetas & 0.0, 0.1, 0.2 \\
 \bottomrule
@@ -327,12 +332,14 @@ donde $s^{\text{best}}$ es la mejor hormiga de la iteración, y en las
 $s^{\text{gb}}$. Finalmente, la feromona se acota:
 \begin{equation}
   \tau_{h,v} \leftarrow \min\bigl(\tau_{\max}, \max(\tau_{\min}, \tau_{h,v})\bigr),
-  \quad
-  \tau_{\max} = \frac{f(s^{\text{gb}})}{\rho},
-  \quad
-  \tau_{\min} = \frac{\tau_{\max}}{a}.
   \label{eq:cotas}
 \end{equation}
+con
+\begin{equation*}
+  \tau_{\max} = \frac{f(s^{\text{gb}})}{\rho},
+  \qquad
+  \tau_{\min} = a\,\tau_{\max}, \quad 0 < a < 1.
+\end{equation*}
 Las cotas impiden que la probabilidad de un valor llegue a cero, lo que
 mantiene la exploración con un número reducido de evaluaciones. El
 Algoritmo~\ref{alg:mmas} resume el procedimiento.
@@ -372,7 +379,7 @@ Algoritmo~\ref{alg:mmas} resume el procedimiento.
   \item \textbf{Búsqueda aleatoria}: muestreo uniforme sobre la misma
   rejilla de la Tabla~\ref{tab:espacio}.
   \item \textbf{MMAS}: $m = 8$ hormigas, $T = 5$ iteraciones,
-  $\alpha = 1$, $\beta = 0$, $\rho = 0.2$, $a = $ \pendiente{valor de $a$}.
+  $\alpha = 1$, $\beta = 0$, $\rho = 0.2$, $a = 0.1$.
 \end{itemize}
 La búsqueda aleatoria y MMAS disponen del mismo presupuesto de 40
 evaluaciones, la misma función de aptitud, las mismas semillas, el mismo
@@ -431,6 +438,7 @@ iteración de MMAS.}
 \centering
 \caption{Mejores configuraciones encontradas}
 \label{tab:configuraciones}
+\tablaopcional{tablas/configuraciones.tex}{%
 \begin{tabular}{lccc}
 \toprule
 Hiperparámetro & Por defecto & Aleatoria & MMAS \\
@@ -446,7 +454,7 @@ Suavizado & 0.1 & -- & -- \\
 Parámetros (M) & -- & -- & -- \\
 \chrf{} validación (búsqueda) & -- & -- & -- \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
 \subsection{Evaluación en prueba}
@@ -458,6 +466,7 @@ Parámetros (M) & -- & -- & -- \\
 diferencia significativa respecto a MMAS ($p < 0.05$, \emph{bootstrap}
 pareado)}
 \label{tab:resultados}
+\tablaopcional{tablas/resultados.tex}{%
 \begin{tabular}{llrr}
 \toprule
 Par & Configuración & \chrf{} & BLEU \\
@@ -469,7 +478,7 @@ Par & Configuración & \chrf{} & BLEU \\
 \multirow{2}{*}{en$\to$el} & Por defecto & -- & -- \\
                            & MMAS (transferida) & -- & -- \\
 \bottomrule
-\end{tabular}
+\end{tabular}}
 \end{table}
 
 \subsection{Análisis cualitativo}
