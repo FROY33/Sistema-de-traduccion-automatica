@@ -27,7 +27,7 @@ Ver PRD: sección *Artículo IEEE en LaTeX*.
 ## Bloqueado por
 
 - Bloqueado por `issues/011-finalistas-de-latin.md`
-- Bloqueado por `issues/012-modelos-de-griego.md`
+- Bloqueado por `issues/done/012-modelos-de-griego.md`
 - Bloqueado por `issues/013-notebook-de-resultados.md`
 
 ## Historias de usuario cubiertas

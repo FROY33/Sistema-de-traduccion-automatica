@@ -4,7 +4,7 @@ Estado al 2026-11-30:
 
 - **Hechos:** 001, 002, 003, 004, 005, 006, 007, 008 y 009 (en `issues/done/`).
 - **013:** 4 de 5 criterios cumplidos.
-- **Noche 1 (010): hecha** el 2026-12-01 (`issues/done/010-noche-1-busquedas.md`). Siguiente en la ruta crítica: 011 (P1) y 012 (P3), de los que dependen 014 y 015.
+- **Noche 1 (010): hecha** el 2026-12-01 (`issues/done/010-noche-1-busquedas.md`). **012 (griego): hecho** el 2026-12-01 por P2 (`issues/done/012-modelos-de-griego.md`). Siguiente en la ruta crítica: 011 (P1), del que dependen 014 y 015.
 
 ## Commits a usar
 
@@ -33,7 +33,7 @@ Todo lo de P1 está en la ruta crítica o necesita la 4060, así que no conviene
 1. ~~**[006](done/006-ejecutor-en-colab-o-azure.md):** Notebook ejecutor de Colab.~~ Hecho (cerrado por acuerdo; el corte real en Colab queda como riesgo aceptado).
 2. ~~**[007](done/007-revision-y-submuestra-griego.md):** Revisión de los datos griegos y submuestra fija de 300k.~~ Hecho.
 3. **010:** Correr 1 fragmento de búsqueda aleatoria.
-4. **[012](012-modelos-de-griego.md):** Modelos de griego en Colab: la configuración por defecto y la mejor de MMAS transferida desde latín, con 6 épocas como máximo. Antes, prueba de humo de `TAREA = "entrenamiento"` en la T4 y verificación del criterio 2 (reanudación tras un corte real).
+4. ~~**[012](done/012-modelos-de-griego.md):**~~ Hecho por P2 (2026-12-01): el defecto supera al MMAS transferido (chrF 58.25 frente a 57.00, p = 0.001).
 
 ## P4: resultados y artículo
 
