@@ -20,10 +20,14 @@ Ver PRD: sección *Plan de trabajo* (noche 1).
 - [ ] La fusión de los JSON termina sin incoherencias de huella (o las incoherencias quedan explicadas).
 - [ ] Se identifican la mejor configuración de MMAS y los 3 mejores candidatos de la búsqueda aleatoria.
 
+## Cómo se ejecuta
+
+Guía paso a paso por integrante: `issues/instrucciones-noche-1-010.md`. Commit de la noche: `8b96ca9a595a6bdda16d3d5acda06da29dae3317` (P1 en la 4060 y las 3 cuentas de Colab; la fusión rechaza commits distintos).
+
 ## Bloqueado por
 
 - Bloqueado por `issues/done/006-ejecutor-en-colab-o-azure.md` (hecho)
-- Bloqueado por `issues/008-corrida-piloto.md`
+- Bloqueado por `issues/done/008-corrida-piloto.md` (hecho: plan completo)
 
 ## Historias de usuario cubiertas
 

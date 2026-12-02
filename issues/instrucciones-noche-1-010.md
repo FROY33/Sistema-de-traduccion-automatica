@@ -1,6 +1,8 @@
 # Guía para ejecutar el issue 010 (noche 1)
 
-Estado al 2026-11-30: los issues 006 y 008 están cerrados (`issues/done/`), así que el 010 puede empezar. Lo único pendiente del 006 es el corte real de Colab; no bloquea y se prueba de forma natural durante esta noche (ver P3).
+Estado al 2026-12-01: los issues 006 y 008 están cerrados (`issues/done/`) y el corte real de Colab ya se probó (`issues/done/006-ejecutor-en-colab-o-azure.md`, sección *Prueba de corte real en Colab*), así que el 010 puede empezar.
+
+**Cambio de commit (2026-12-01):** la noche 1 pasa de `3d189af` a `8b96ca9`. El código de la búsqueda es el mismo (la única diferencia en `traduccion/busqueda.py` es un retardo opcional para pruebas que no se activa); a cambio, todas las cuentas de Colab usan el notebook de `main` tal cual, que ya trae el `COMMIT`, `APTITUD = "real"` y `PRESUPUESTO_TOKENS = "real"`: solo hay que cambiar `FRAGMENTO`.
 
 ## Qué se corre y quién
 
@@ -13,7 +15,7 @@ Estado al 2026-11-30: los issues 006 y 008 están cerrados (`issues/done/`), as�
 | **P2** | Fusión de los 3 fragmentos | Colab | 5 min, al final |
 | **P1** | Cierre del issue 010 | Local | 15 min, al final |
 
-**Todos usan el mismo commit:** `3d189afa298b20062a8ead9003fe2121dd8154b9`.
+**Todos usan el mismo commit:** `8b96ca9a595a6bdda16d3d5acda06da29dae3317`.
 La fusión rechaza resultados con commit distinto, así que nadie debe usar otro. Todos los comandos de la noche 1 usan el presupuesto `real` (≈2 épocas) y escriben en `resultados/`, nunca en `resultados_piloto/`.
 
 **Orden:** P1, P2, P3 y P4 arrancan al mismo tiempo. P2 fusiona cuando los tres fragmentos estén en Drive. P1 cierra el issue con la fusión hecha.
@@ -33,7 +35,7 @@ git fetch
 ```
 
 ```powershell
-git checkout --detach 3d189afa298b20062a8ead9003fe2121dd8154b9
+git checkout --detach 8b96ca9a595a6bdda16d3d5acda06da29dae3317
 ```
 
 ```powershell
@@ -50,7 +52,7 @@ git rev-parse HEAD
 git status --porcelain --untracked-files=no
 ```
 
-El primero debe imprimir `3d189af…`; el segundo no debe imprimir nada. (Estar en un commit antiguo es lo esperado: más adelante vuelves con `git checkout main`.)
+El primero debe imprimir `8b96ca9…`; el segundo no debe imprimir nada. (Quedar en un commit fijo, fuera de `main`, es lo esperado: más adelante vuelves con `git checkout main`.)
 
 ### P1-2. Verificar que no hay resultados viejos
 
@@ -118,18 +120,18 @@ Ver la sección **Cierre del issue 010** al final.
 
 ### P2-1. Preparar Colab
 
-1. Abre el notebook **de ese commit**, no el de `main`:
-   https://colab.research.google.com/github/Jeffreyrvs/Sistema-de-traducci-n-autom-tica/blob/3d189afa298b20062a8ead9003fe2121dd8154b9/notebooks/ejecutor_colab.ipynb
+1. Abre el notebook de `main` (ya trae el `COMMIT` de la noche):
+   https://colab.research.google.com/github/Jeffreyrvs/Sistema-de-traducci-n-autom-tica/blob/main/notebooks/ejecutor_colab.ipynb
 2. *Entorno de ejecución → Cambiar tipo de entorno → GPU T4*.
 3. Confirma que tienes en tu "Mi unidad" el acceso directo a la carpeta compartida.
 
 ### P2-2. Configuración
 
-Edita **solo** la celda de configuración (la primera de código). Estos son los valores que deben quedar:
+Edita **solo** `FRAGMENTO` en la celda de configuración (la primera de código); el resto ya viene así. Comprueba que estos son los valores:
 
 ```python
-COMMIT = "3d189afa298b20062a8ead9003fe2121dd8154b9"
-TAREA = "busqueda"            # si esta variable no existe en ese commit, ignórala
+COMMIT = "8b96ca9a595a6bdda16d3d5acda06da29dae3317"
+TAREA = "busqueda"
 METODO = "aleatoria"
 PAR = "en-la"
 SEMILLA = 0
@@ -137,6 +139,7 @@ FRAGMENTO, FRAGMENTOS = 1, 3
 APTITUD = "real"
 PRESUPUESTO_TOKENS = "real"
 PRESUPUESTO_EVALUACIONES = None
+PRUEBA_CORTE = None
 INSTALAR_DEPENDENCIAS = True
 ```
 
@@ -146,7 +149,7 @@ No cambies `ID_CARPETA_DRIVE`, `URL_REPO` ni `HUELLA_ESPERADA`.
 
 *Entorno de ejecución → Ejecutar todas*. Mantén la pestaña abierta (Colab desconecta por inactividad). Debes ver:
 
-- `Repositorio en 3d189af… (sin cambios sin confirmar)`.
+- `Repositorio en 8b96ca9… (sin cambios sin confirmar)`.
 - `Artefactos verificados` con `md5_tokenizador e5bc5e38…`, `md5_datos b23bd160…` y `bytes_datos 82268900`.
 - `Presupuesto de tokens por evaluación: real | resultados en: …/resultados`. Si dice `resultados_piloto`, para: `PRESUPUESTO_TOKENS` no está en `"real"`.
 - Líneas de progreso de entrenamiento cada ~15 s.
@@ -157,7 +160,7 @@ Si Colab corta la sesión, vuelve a ejecutar todo con la misma configuración: c
 
 - `Fragmento 1 de 3 | presupuesto total: 40`.
 - `Evaluaciones del fragmento: 14` (el fragmento 1 es el que tiene 14; los otros dos, 13).
-- La última celda muestra la huella con `Tesla T4` y el commit `3d189af…`.
+- La última celda muestra la huella con `Tesla T4` y el commit `8b96ca9…`.
 
 Avisa al grupo cuando termines. Anota el número de evaluaciones nuevas, el tiempo y si hubo estados distintos de `ok`.
 
@@ -197,14 +200,14 @@ Pega al grupo la salida de la fusión y los 3 mejores. Si la fusión falla, el r
 
 Igual que P2, con estas diferencias.
 
-1. Abre el notebook **de ese commit**:
-   https://colab.research.google.com/github/Jeffreyrvs/Sistema-de-traducci-n-autom-tica/blob/3d189afa298b20062a8ead9003fe2121dd8154b9/notebooks/ejecutor_colab.ipynb
+1. Abre el notebook de `main`:
+   https://colab.research.google.com/github/Jeffreyrvs/Sistema-de-traducci-n-autom-tica/blob/main/notebooks/ejecutor_colab.ipynb
 2. GPU T4, acceso directo a la carpeta compartida en tu Drive.
 3. Configuración:
 
 ```python
-COMMIT = "3d189afa298b20062a8ead9003fe2121dd8154b9"
-TAREA = "busqueda"            # si esta variable no existe en ese commit, ignórala
+COMMIT = "8b96ca9a595a6bdda16d3d5acda06da29dae3317"
+TAREA = "busqueda"
 METODO = "aleatoria"
 PAR = "en-la"
 SEMILLA = 0
@@ -212,23 +215,13 @@ FRAGMENTO, FRAGMENTOS = 2, 3
 APTITUD = "real"
 PRESUPUESTO_TOKENS = "real"
 PRESUPUESTO_EVALUACIONES = None
+PRUEBA_CORTE = None
 INSTALAR_DEPENDENCIAS = True
 ```
 
 4. *Ejecutar todas.* Al terminar debe decir `Fragmento 2 de 3` y `Evaluaciones del fragmento: 13`, con `Tesla T4` y el commit fijado en la huella.
 
-### Opcional: prueba del corte real de Colab (pendiente del 006 y del 008)
-
-Esta es la prueba que quedó pendiente; esta noche sí se puede hacer bien, porque con el presupuesto real la celda imprime el progreso cada ~15 s:
-
-1. Con el notebook corriendo, espera a que termine la **primera** evaluación y empiece la segunda (el progreso vuelve a `tokens … (1 %)` o similar, y en Drive ya existe `aleatoria_semilla0_fragmento2de3.json`).
-2. *Entorno de ejecución → Desconectar y borrar entorno de ejecución.*
-3. Vuelve a conectar y *Ejecutar todas* **sin cambiar nada**.
-4. Al final debe decir `Evaluaciones del fragmento: 13 | nuevas en esta ejecución: 12` (13 menos las ya guardadas, normalmente 1 o 2 menos que el total) y terminar con las 13 guardadas.
-
-Anota el resultado (cuántas evaluaciones había guardadas antes del corte y cuántas "nuevas en esta ejecución") en la línea *Reanudación tras un corte real de Colab* del issue 008 y en el 010. Si el corte llega cuando el fragmento ya terminó, no sirve como prueba; no importa, el fragmento queda completo igualmente.
-
-No hagas la prueba si vas justo de tiempo: pierdes lo que llevara la evaluación en curso.
+El corte real de Colab ya se probó el 2026-12-01: esta noche **no** se corta a propósito y `PRUEBA_CORTE` se queda en `None`.
 
 Avisa al grupo cuando termines.
 
@@ -238,14 +231,14 @@ Avisa al grupo cuando termines.
 
 Igual que P2, con estas diferencias.
 
-1. Abre el notebook **de ese commit**:
-   https://colab.research.google.com/github/Jeffreyrvs/Sistema-de-traducci-n-autom-tica/blob/3d189afa298b20062a8ead9003fe2121dd8154b9/notebooks/ejecutor_colab.ipynb
+1. Abre el notebook de `main`:
+   https://colab.research.google.com/github/Jeffreyrvs/Sistema-de-traducci-n-autom-tica/blob/main/notebooks/ejecutor_colab.ipynb
 2. GPU T4, acceso directo a la carpeta compartida en tu Drive. **Es la primera vez que corres el ejecutor en tu cuenta**, así que revisa los primeros 5 minutos: si falla el acceso a Drive, la T4 o la verificación de huella, avisa de inmediato para que otro integrante corra tu fragmento (por cuenta se acordó esto en el cierre del 006).
 3. Configuración:
 
 ```python
-COMMIT = "3d189afa298b20062a8ead9003fe2121dd8154b9"
-TAREA = "busqueda"            # si esta variable no existe en ese commit, ignórala
+COMMIT = "8b96ca9a595a6bdda16d3d5acda06da29dae3317"
+TAREA = "busqueda"
 METODO = "aleatoria"
 PAR = "en-la"
 SEMILLA = 0
@@ -253,6 +246,7 @@ FRAGMENTO, FRAGMENTOS = 3, 3
 APTITUD = "real"
 PRESUPUESTO_TOKENS = "real"
 PRESUPUESTO_EVALUACIONES = None
+PRUEBA_CORTE = None
 INSTALAR_DEPENDENCIAS = True
 ```
 
@@ -289,7 +283,7 @@ Avisa al grupo cuando termines.
    | Fragmento 3 (P4): evaluaciones / GPU / tiempo | |
    | Fusión: archivos / resultados / duplicados / incoherencias | 3 / 40 / 0 / ninguna |
    | 3 mejores aleatorios (aptitud y configuración) | |
-   | Corte real de Colab (si se probó): evaluaciones guardadas antes / nuevas después | |
+   | Cortes de Colab durante la noche (si hubo): fragmento / evaluaciones guardadas antes / nuevas después | |
 
 4. Marca los criterios:
    - **MMAS completa 40 evaluaciones nuevas y su caché y registro de feromona están en Drive**, si P1-5 y P1-6 están hechos.
@@ -323,7 +317,7 @@ Avisa al grupo cuando termines.
 ## Después: qué sigue
 
 - **Issue 011 (P1):** reevaluar en la 4060 los 3 mejores aleatorios con el presupuesto real y comparar con su aptitud en la T4 (la diferencia debería ser pequeña, ≈0.005 como en el piloto). Cada uno se evalúa con `evaluar.py --presupuesto real` pasando sus 9 hiperparámetros (`--d_model … --suavizado_etiquetas …`) y una `--salida` propia. Después se entrenan a convergencia el defecto, la mejor aleatoria y la mejor de MMAS con `entrenar_final.py` (ver README, sección 15) y se evalúan en prueba.
-- **Issue 012 (P3):** modelos de griego en Colab. El notebook de `main` con un `COMMIT` igual o posterior a `5b741bf` (incluye la reanudación del entrenamiento). Necesita `resultados/en-la/real/cache_aptitud.json` en Drive para transferir la mejor de MMAS.
+- **Issue 012 (P3):** modelos de griego en Colab. El notebook de `main` con el mismo `COMMIT` de la noche (`8b96ca9`, incluye la reanudación del entrenamiento) o uno posterior. Necesita `resultados/en-la/real/cache_aptitud.json` en Drive para transferir la mejor de MMAS.
 
 ---
 
