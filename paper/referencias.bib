@@ -1,10 +1,96 @@
-% =====================================================================
-% Bibliografía del artículo.
-% Las cuatro referencias de ACO se verificaron en DBLP / repositorios
-% institucionales. El resto son referencias estándar; revisar páginas y
-% años contra la fuente original antes de entregar.
-% =====================================================================
+% Agregar referencias reales y verificadas.
+% Ejemplo de estructura: @article{clave, author={...}, title={...}, journal={...}, year={...}, doi={...}}
+%----------------- Antecedentes ------------------------------------------
+@book{sanchezRamRicoPer,
+    author    = {Sánchez Ramos, M. del M., Rico Pérez, C.},
+    title     = {Traducción automática: Conceptos clave, procesos de evaluación y técnicas de posedición},
+    publisher = {Editorial Comares},
+    year      = 2020
+}
 
+@techreport{JacobMurJoshNoble,
+    author      = {Jacob Murel Ph.D. and Joshua Noble},
+    title       = {¿Qué es la traducción automática?},
+    institution = IBM,
+    year        = 2024,
+    url         ="https://www.ibm.com/mx-es/think/topics/machine-translation"
+}
+
+@conference{MartinezGGarciaTej,
+    author    = {Martinez García, Eva y García Tejedor, Alvaro},
+    booktitle = {Proceedings of LT4HALA 2020 - 1st Workshop on Language Technologies for Historical and Ancient Languages} ,
+    title     = {Latin-Spanish Neural Machine Translation: from the Bible to Saint Augustine},
+    year      = 2020,
+    url       ="https://aclanthology.org/2020.lt4hala-1.14/"
+}
+
+@article{Papadopoulou,
+    author  = {Papadopoulou, E.} ,
+    title   = {Diccionario monolingüe coordinado para enseñanza/aprendizaje del griego moderno por parte de hispanohablantes y para traducción automática griego - español},
+    journal ={Universitat Autònoma de Barcelona} ,
+    year    = 2010,
+    url     = "http://www.tdx.cat/TDX-0323111-134837"
+}
+
+@inproceedings{schwab-etal-2012-ant,
+    title     = "Ant Colony Algorithm for the Unsupervised Word Sense Disambiguation of Texts: Comparison and Evaluation",
+    author    = "Schwab, Didier  and
+      Goulian, J{\'e}r{\^o}me  and
+      Tchechmedjiev, Andon  and
+      Blanchon, Herv{\'e}",
+    editor    = "Kay, Martin  and
+      Boitet, Christian",
+    booktitle = "Proceedings of {COLING} 2012",
+    month     = dec,
+    year      = "2012",
+    address   = "Mumbai, India",
+    publisher = "The COLING 2012 Organizing Committee",
+    url       = "https://aclanthology.org/C12-1146/",
+    pages     = "2389--2404"
+}
+
+@misc{apterium,
+    author = {Universidad de Alicante},
+    url = {https://www.apertium.org/index.spa.html#?dir=eng-glg&q=} ,
+    title= {Apertium | Una plataforma libre para la traducción automática},
+    note = {Accedido: 30-nov-2026}
+}
+
+@misc{mtradumatica,
+    author={Universidad Autónoma de Barcelona},
+    url= {https://mtradumatica.uab.cat/},
+    title = MTradumática,
+    note= {Accedido: 30-nov-2026} 
+}
+
+@misc{SYSTRAN,
+    author = {CosaVostra},
+    url= {https://www.systransoft.com/es/},
+    title= {Machine translation technology by SYSTRAN} ,
+    note = {Accedido: 30-nov-2026}
+}
+
+@misc{GooTranslate,
+    author = {Google},
+    title = {Google Translate},
+    year = 2026,
+    howpublished={\url{https://translate.google.com}},
+    note= {Accedido: 30-nov-2026}
+}
+
+@book{Swarm_2016,
+    author = {A. E. Hassanien and E. Emary} ,
+    title = {Swarm Intelligence: Principles, Advances, and Applications} ,
+    publisher = {CRC Press} ,
+    year = 2016
+}
+@book{Bijaya_2011,
+    author = {Bijaya Ketan Panigrahi, Yuhui Shi, Meng-Hiot Lim},
+    title = {Handbook of Swarm Intelligence:Concepts, Principles and Applications},
+    publisher = {Springer Science \& Business Media},
+    year = 2011 
+}
+%------------------------------------------------------------------------
 % --- Colonia de hormigas ---------------------------------------------
 
 @book{dorigo2004aco,
@@ -63,9 +149,7 @@
   pages   = {281--305},
   year    = {2012}
 }
-
-% --- Traducción automática y tokenización ----------------------------
-
+%-------------------------------------------
 @inproceedings{vaswani2017attention,
   author    = {Ashish Vaswani and Noam Shazeer and Niki Parmar and Jakob Uszkoreit and Llion Jones and Aidan N. Gomez and {\L}ukasz Kaiser and Illia Polosukhin},
   title     = {Attention Is All You Need},
@@ -154,4 +238,14 @@
   title        = {greek-english-dataset},
   howpublished = {Hugging Face Datasets, \url{https://huggingface.co/datasets/alansato/greek-english-dataset}},
   note         = {Consultado en noviembre de 2026}
+}
+@article{Liao_2014,
+  author  = {Tianjun Liao and Krzysztof Socha and Marco A. Montes de Oca and Thomas St{\"u}tzle and Marco Dorigo},
+  title   = {Ant Colony Optimization for Mixed-Variable Optimization Problems},
+  journal = {IEEE Transactions on Evolutionary Computation},
+  volume  = {18},
+  number  = {4},
+  pages   = {503--518},
+  year    = {2014},
+  doi     = {10.1109/TEVC.2013.2281531}
 }
