@@ -394,8 +394,10 @@ def tabla_resultados_prueba(resultados: Iterable[Mapping[str, Any]], alfa: float
             p = r.get("p_valor")
             if isinstance(p, (int, float)) and p < alfa:
                 marca = r"$^\dagger$"
-            chrf = f"{r['chrf']:.1f}{marca}" if isinstance(r.get("chrf"), (int, float)) else "--"
-            bleu = f"{r['bleu']:.1f}" if isinstance(r.get("bleu"), (int, float)) else "--"
+            # 2 decimales: en latín los tres finalistas quedan a ≤0.05 de chrF y con
+            # 1 decimal un empate parecería una diferencia.
+            chrf = f"{r['chrf']:.2f}{marca}" if isinstance(r.get("chrf"), (int, float)) else "--"
+            bleu = f"{r['bleu']:.2f}" if isinstance(r.get("bleu"), (int, float)) else "--"
             primera = rf"\multirow{{{len(filas)}}}{{*}}{{{NOMBRES_PARES[par]}}}" if i == 0 else ""
             lineas.append(f"{primera} & {etiqueta} & {chrf} & {bleu} " + r"\\")
     lineas += [r"\bottomrule", r"\end{tabular}", ""]

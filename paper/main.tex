@@ -443,16 +443,16 @@ iteración de MMAS.}
 \toprule
 Hiperparámetro & Por defecto & Aleatoria & MMAS \\
 \midrule
-$d_\text{model}$ & 512 & -- & -- \\
-Cabezas & 8 & -- & -- \\
-Capas cod./dec. & 3/3 & -- & -- \\
-Multiplicador FFN & 4 & -- & -- \\
-\emph{Dropout} & 0.1 & -- & -- \\
-Tasa de aprendizaje & $5{\cdot}10^{-4}$ & -- & -- \\
-Calentamiento & 2\,000 & -- & -- \\
-Suavizado & 0.1 & -- & -- \\
-Parámetros (M) & -- & -- & -- \\
-\chrf{} validación (búsqueda) & -- & -- & -- \\
+$d_\text{model}$ & 512 & 384 & 512 \\
+Cabezas & 8 & 8 & 8 \\
+Capas cod./dec. & 3/3 & 4/5 & 4/5 \\
+Multiplicador FFN & 4 & 4 & 4 \\
+\emph{Dropout} & 0.1 & 0.1 & 0.3 \\
+Tasa de aprendizaje & $5{\cdot}10^{-4}$ & $1{\cdot}10^{-3}$ & $5{\cdot}10^{-4}$ \\
+Calentamiento & 2\,000 & 500 & 500 \\
+Suavizado & 0.1 & 0.1 & 0.1 \\
+Parámetros (M) & 26.2 & 22.0 & 37.7 \\
+\chrf{} validación (búsqueda) & 0.117 & 0.195 & 0.195 \\
 \bottomrule
 \end{tabular}}
 \end{table}
@@ -471,12 +471,12 @@ pareado)}
 \toprule
 Par & Configuración & \chrf{} & BLEU \\
 \midrule
-\multirow{3}{*}{en$\to$la} & Por defecto & -- & -- \\
-                           & Aleatoria   & -- & -- \\
-                           & MMAS        & -- & -- \\
+\multirow{3}{*}{en$\to$la} & Por defecto & 40.53 & 9.44 \\
+ & Aleatoria & 40.58 & 9.44 \\
+ & MMAS & 40.58 & 9.61 \\
 \midrule
-\multirow{2}{*}{en$\to$el} & Por defecto & -- & -- \\
-                           & MMAS (transferida) & -- & -- \\
+\multirow{2}{*}{en$\to$el} & Por defecto & 58.25$^\dagger$ & 34.54 \\
+ & MMAS (transferida) & 57.00 & 32.79 \\
 \bottomrule
 \end{tabular}}
 \end{table}

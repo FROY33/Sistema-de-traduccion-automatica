@@ -111,8 +111,8 @@ def test_tabla_de_resultados_marca_significancia():
         {"par": "en-la", "configuracion": "mmas", "chrf": 45.0, "bleu": 19.0, "p_valor": None},
     ]
     tabla = resultados.tabla_resultados_prueba(datos)
-    assert r"Por defecto & 40.0$^\dagger$ & 15.0 \\" in tabla
-    assert r"Aleatoria & 44.0 & 18.0 \\" in tabla
+    assert r"Por defecto & 40.04$^\dagger$ & 15.00 \\" in tabla
+    assert r"Aleatoria & 44.00 & 18.00 \\" in tabla
     assert r"MMAS (transferida) & -- & -- \\" in tabla  # griego aún sin resultados
     assert r"\multirow{3}{*}{en$\to$la}" in tabla
 
