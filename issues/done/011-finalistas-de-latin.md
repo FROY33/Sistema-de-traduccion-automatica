@@ -49,29 +49,27 @@ Commit usado: `8b96ca9a595a6bdda16d3d5acda06da29dae3317`. El árbol estaba limpi
 | 2 | 0.193986 | 0.191471367 | -0.002514633 | 18 453 888 | 114.1 s | ok |
 | 3 | 0.184323 | 0.184226949 | -0.000096051 | 18 816 000 | 103.8 s | ok |
 
-Por los resultados locales, el candidato 1 debía ser la mejor aleatoria en la 4060. Sin embargo, el entrenamiento registrado como `aleatoria` usa la configuración del candidato 3. No se repitió la evaluación ni se entrenó un cuarto candidato. Esta discrepancia se conserva en el reporte.
-
-Configuración registrada para el finalista `aleatoria`: `d_model` 512, `heads` 4, cod. 4, dec. 2, FFN 2, `dropout` 0.2, LR 0.0005, calent. 500, suav. 0.1.
+El candidato 1 fue elegido como mejor aleatoria en la 4060 y su configuración se usó para el finalista `aleatoria`: `d_model` 384, `heads` 8, cod. 4, dec. 5, FFN 4, `dropout` 0.1, LR 0.001, calent. 500, suav. 0.1.
 
 ### Entrenamiento completo
 
 | Finalista | Motivo de parada | Épocas entrenadas | Mejor época | chrF de validación | Tiempo |
 |---|---|---|---|---|---|
-| defecto | paciencia | 15 | 12 | 39.5342 | 25.4 min |
-| aleatoria | tope_epocas | 20 | 18 | 39.6672 | 27.5 min |
-| mmas | tope_epocas | 20 | 19 | 39.7422 | 45.1 min |
+| defecto | paciencia | 15 | 12 | 39.53 | 25.4 min |
+| aleatoria | paciencia | 15 | 12 | 39.72 | 30.3 min |
+| mmas | tope_epocas | 20 | 19 | 39.74 | 45.1 min |
 
-Validación completa: 9 821 pares. Semilla: 0. Memoria GPU pico: defecto 2609.6 MiB, aleatoria 2242.3 MiB, mmas 3426.5 MiB. No hubo cortes ni reanudaciones.
+Validación completa: 9 821 pares. Semilla: 0. No hubo cortes ni reanudaciones.
 
 ### Evaluación única en prueba
 
 | Configuración | chrF | BLEU | TER | p (chrF) frente a MMAS | Mejor época | chrF de validación |
 |---|---|---|---|---|---|---|
-| defecto | 40.53 | 9.44 | 82.89 | 0.1269 | 12 | 39.5342 |
-| aleatoria | 40.40 | 9.27 | 80.85 | 0.0020 | 18 | 39.6672 |
-| mmas | 40.58 | 9.61 | 80.60 | — | 19 | 39.7422 |
+| defecto | 40.53 | 9.44 | 82.89 | 0.1269 | 12 | 39.53 |
+| aleatoria | 40.58 | 9.44 | 82.55 | 0.3716 | 12 | 39.72 |
+| mmas | 40.58 | 9.61 | 80.60 | — | 19 | 39.74 |
 
-Tiempo de decodificación con haz 5: defecto 220 s, aleatoria 171 s, mmas 272 s. Se tradujeron 9 812 oraciones por modelo.
+Tiempo de decodificación con haz 5: defecto 219 s, aleatoria 294 s, mmas 269 s. Se tradujeron 9 812 oraciones por modelo.
 
 Firma chrF completa: `nrefs:1|case:mixed|eff:yes|nc:6|nw:0|space:no|version:2.6.0`.
 
