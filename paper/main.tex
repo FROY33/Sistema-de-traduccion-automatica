@@ -1,7 +1,7 @@
 \documentclass[conference]{IEEEtran}
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
-\usepackage[spanish,es-tabla]{babel}
+\usepackage[greek, spanish,es-tabla]{babel}
 \usepackage{amsmath}
 \usepackage{graphicx}
 \usepackage{booktabs}
@@ -392,22 +392,26 @@ Asimismo, en la evaluación sobre el conjunto de prueba en \texttt{en$\to$la}, l
 En la reevaluación de los tres mejores candidatos aleatorios sobre el conjunto de validación, el candidato~1 obtuvo una aptitud de 0.195336 en T4 y de 0.204969695 en RTX 4060 (diferencia $+0.009633695$, 22\,002\,816 parámetros, 131.2\,s), el candidato~2 pasó de 0.193986 a 0.191471367 ($-0.002514633$, 18\,453\,888 parámetros, 114.1\,s) y el candidato~3 pasó de 0.184323 a 0.184226949 ($-0.000096051$, 18\,816\,000 parámetros, 103.8\,s).
 
 \subsection{Ejemplos cualitativos de traducción}
-\begin{table}[t]
+En la Tabla~\ref{tab:ejemplos_cualitativos} se observan los ejemplos de traducción, contrastando la oración original, la referencia y las salidas del sistema base y optimizado.
+
+\begin{table*}[t]
 \centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
 \caption{Ejemplos cualitativos de traducción en el conjunto de prueba}
 \label{tab:ejemplos_cualitativos}
-\begin{tabular}{@{} p{1.6cm} p{1.7cm} p{1.7cm} p{1.7cm} @{}}
+\begin{tabular}{@{} p{3.8cm} p{4.4cm} p{4.2cm} p{4.2cm} @{}}
 \toprule
 \textbf{Original} & \textbf{Referencia} & \textbf{Base (\texttt{defecto})} & \textbf{Optimizado (\texttt{mmas})} \\
 \midrule
-{[frase 1]} & {[ref 1]} & {[base 1]} & {[mmas 1]} \\
-{[frase 2]} & {[ref 2]} & {[base 2]} & {[mmas 2]} \\
-{[frase 3]} & {[ref 3]} & {[base 3]} & {[mmas 3]} \\
-{[frase 4]} & {[ref 4]} & {[base 4]} & {[mmas 4]} \\
-{[frase 5]} & {[ref 5]} & {[base 5]} & {[mmas 5]} \\
+firstly, the polish people and then the whole world realised that this man said what he believed and believed what he said. & \textgreek{αρχικά, ο πολωνικός λαός και στη συνέχεια ολόκληρος ο κόσμος συνειδητοποίησε ότι ο άνθρωπος αυτός έλεγε ό,τι πίστευε και πίστευε ό,τι έλεγε}& \textgreek{πρώτον, ο πολωνικός λαός και, στη συνέχεια, ολόκληρος ο κόσμος συνειδητοποίησαν ότι αυτός ο άνθρωπος πίστευε και πίστευε ό,τι είπε.}  & \textgreek{πρώτον, ο πολωνός λαός και τότε ολόκληρος ο κόσμος συνειδητοποίησε ότι αυτός ο άνθρωπος είπε τι πίστευε και πίστευε τι είπε.} \\
+{the problem at the moment is not only funding, but access, particularly to gaza.} & \textgreek{ο πρόβλημα αυτή τη στιγμή δεν είναι η χρηματοδότηση, αλλά κυρίως η πρόσβαση, ιδιαίτερα στη γάζα.} & \textgreek{ο πρόβλημα αυτή τη στιγμή δεν είναι μόνο η χρηματοδότηση, αλλά η πρόσβαση, ιδίως στη γάζα.} & \textgreek{το πρόβλημα αυτή τη στιγμή δεν είναι μόνο η χρηματοδότηση, αλλά η πρόσβαση, ιδίως στη γάζα.} \\
+{but this outcome was hoped for in vain; such passion for accompanying marius had seized almost everyone} & {sed ea res frustra sperata; tanta lubido cum mario eundi plerosque invaserat.} & {sed haec eventus frustra sperabatur; tanta cupido mario fere fere fere mario occupaverat.} & {sed exitus frustra sperabatur; tanta cupiditas mario paene omnes occupaverant.} \\
+{the sound of dread is always in his ears: and when there is peace, he always suspecteth treason.} & {sonitus terroris semper in auribus illius et cum pax sit ille insidias suspicatur} & {sonus horribilis semper in auribus eius et cum pax pax est semper dolet} & {sonus timoris semper in auribus eius et cum pax est semper suspectus} \\
+{but who now can change the destiny of priams kingdom? fixed in the unstirred ages stands the night of the dorians, the race of the aeneadae and the glories of a better troy.} & {priami sed quis iam avertere regnis fata queat? manet immotis nox dorica lustris et genus aeneadum et troiae melioris honores.} & {sed quis iam priami regna mutare potest? stat in aevo fixa vetustas doradas, aeneadis genus et meliorum gloria troiae} & {sed quis priami mutare priami fata potest? stat stat in unica dorica nocte, gens aeneadarum et melioris troiae gloria troiae.} \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 En la Tabla~\ref{tab:ejemplos_cualitativos} se observan los ejemplos de traducción, contrastando la oración original, la referencia y las salidas del sistema base y optimizado.
 
 
